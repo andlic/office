@@ -97,3 +97,28 @@ AI 配置，插件会一直提示"服务端没有下发 AI 配置"。
 
 插件本身的说明（动作列表、面板里的 API 设置、模型参数规则、部署方式）见
 [`sdkjs-plugins/plugin-aiwriter/README.md`](../sdkjs-plugins/plugin-aiwriter/README.md)。
+
+## 大文件（PDF 2GB）
+
+PDF 打开时由 DocService 先下载原文件再推给编辑器，所以「下载上限」就是
+`FileConverter.converter.maxDownloadBytes`；「上传上限」由 nginx 的
+`client_max_body_size` 控制。本仓库的配置把它放宽到 **2 GiB**：
+
+- `custom-local.json`：
+  `FileConverter.converter.maxDownloadBytes = 2147483648`，同时把
+  `downloadTimeout` 放宽到 `3m / 30m`（默认 2 分钟跑不完 2GB）。
+- `Dockerfile.custom`：把 nginx 的 `client_max_body_size 100m` 改成 `2200m`
+  （2 GiB 文件还要叠加 multipart 边界余量）。
+
+实测：120MB 的 PDF 改前报 *The file size exceeds the limitation set for your
+server*，改后可正常打开、上传接口返回 200。
+
+注意：
+
+- `maxDownloadBytes` 是全局的（所有格式共用），但 docx/xlsx/pptx 还有
+  `FileConverter.converter.inputLimits` 限制**解压后**的 XML 体积
+  （docx/pptx 50MB、xlsx 300MB），所以它们实际仍受各自限制；PDF 不压缩，
+  直接吃下载上限。
+- 上传走 `/example/upload` 时还经过 example 服务（镜像自带二进制），
+  若它内部还有更小的限制，以 nginx 日志里的 413 为准排查。
+- 前端插入图片仍有 25MB 的限制（`limits_image_size`），与打开大文件无关。

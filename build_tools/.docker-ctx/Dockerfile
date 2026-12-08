@@ -175,6 +175,15 @@ RUN set -eux; \
     perl -0pi -e 's{(location /example/ \{)}{$1\n  sub_filter "ONLYOFFICE" "Online Office";\n  sub_filter_once off;\n  proxy_set_header Accept-Encoding "";\n  proxy_hide_header ETag;\n  proxy_hide_header Last-Modified;\n}' "$f"; \
     grep -q 'sub_filter "ONLYOFFICE" "Online Office"' "$f"
 
+# 8. 大文件（PDF 2GB）：下载上限由 FileConverter.converter.maxDownloadBytes
+#    控制（custom-local.json 里设为 2147483648）；上传走 nginx，它默认
+#    client_max_body_size 100m，2 GiB 文件叠加 multipart 边界就会被 413 挡掉，
+#    这里放宽到 2200m。入口脚本里的 entrypoint 合并 ai-local.json 不影响这层。
+RUN set -eux; \
+    f=/etc/onlyoffice/documentserver/nginx/includes/ds-common.conf; \
+    sed -i 's/^client_max_body_size 100m;/client_max_body_size 2200m;/' "$f"; \
+    grep -q 'client_max_body_size 2200m;' "$f"
+
 # 暴露端口
 EXPOSE 80 443
 
