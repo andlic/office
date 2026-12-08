@@ -203,6 +203,7 @@ async function proxyRequest(req, res) {
 
     const providerHeaders = {};
     let providerMatched = false;
+    let matchedProvider = null;
     // Determine which API key to use based on the target URL.
     // Compare origins first to prevent userinfo-SSRF (e.g. https://api.x.com@evil.com)
     // and subdomain-bypass (e.g. https://api.x.com.evil.com) that startsWith alone would miss.
@@ -211,7 +212,7 @@ async function proxyRequest(req, res) {
       for (const tenProvider of Object.values(tenAiApi.providers)) {
         if (safeUrlOrigin(tenProvider.url) === targetOrigin && uri.startsWith(tenProvider.url)) {
           providerMatched = true;
-          uri = insertKeyToProvider(ctx, tenProvider.url, tenProvider.key, uri, providerHeaders);
+          matchedProvider = tenProvider;
           break;
         }
       }
@@ -227,6 +228,19 @@ async function proxyRequest(req, res) {
         }
       });
       return;
+    }
+
+    // A provider may let the caller supply its own credential instead of the
+    // one from the configuration (aiSettings.providers.<name>.allowUserKey).
+    // The key travels in body.key and is injected here, so it never ends up in
+    // the outgoing headers of the logged upstream request.
+    let providerKey = matchedProvider ? matchedProvider.key : '';
+    const userKey = (typeof body.key === 'string') ? body.key.trim() : '';
+    if (userKey && matchedProvider && true === matchedProvider.allowUserKey) {
+      providerKey = userKey;
+    }
+    if (providerMatched) {
+      uri = insertKeyToProvider(ctx, matchedProvider.url, providerKey, uri, providerHeaders);
     }
 
     // Merge key in headers; providerHeaders (spread last) always wins - axios normalises header names case-insensitively.

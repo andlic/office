@@ -17,18 +17,22 @@
 /**
  * AI Writer — a right-hand panel plugin for ONLYOFFICE DocumentServer.
  *
- * The plugin never talks to a model provider directly: a browser cannot call
- * api.anthropic.com (the CORS preflight is answered with 403), and the API key
- * must not reach the browser anyway. Instead every request is relayed through
- * the DocumentServer endpoint /ai-proxy, which
+ * The plugin talks the Anthropic Messages API to a Chinese model vendor
+ * (MiniMax, Zhipu GLM, DeepSeek — all of them expose an Anthropic compatible
+ * /v1/messages endpoint).
  *
- *   - authenticates the caller with the editor session token (Asc.plugin.info.jwt),
- *   - checks that the requested URL belongs to a configured provider,
- *   - injects the provider credential (x-api-key for Anthropic, Bearer for the rest),
- *   - streams the upstream answer back untouched.
+ * Two ways to reach the vendor:
  *
- * The upstream speaks the Anthropic Messages API, so the payload built here is
- * a plain /v1/messages request (model, system, messages, stream).
+ *   - through the DocumentServer endpoint /ai-proxy, for the providers the
+ *     server knows about. The proxy authenticates the caller with the editor
+ *     session token, checks the target against the configured providers and
+ *     injects the credential. The credential stays on the server; the user may
+ *     still replace it with their own key, which travels in the request body
+ *     and is injected by the proxy the same way.
+ *
+ *   - straight from the browser, for a custom provider the user added in the
+ *     panel. That needs a vendor that allows cross origin requests, and the
+ *     key then only lives in the browser storage.
  */
 (function (window, document) {
 	"use strict";
@@ -42,6 +46,9 @@
 	var DEFAULT_MAX_TOKENS = 8192;
 	var DEFAULT_EFFORT = "medium";
 	var DEFAULT_MODEL_ID = "claude-opus-5-5";
+
+	var STORE_PROVIDERS = "aiwriter.providers";
+	var STORE_SELECTION = "aiwriter.selection";
 
 	var SYSTEM_PROMPT =
 		"You are a professional writing assistant embedded in a word processor. " +
@@ -106,9 +113,8 @@
 		settings: null,
 		proxyUrl: "",
 		providers: [],
-		models: [],
 		provider: null,
-		model: null,
+		modelId: "",
 		action: ACTIONS[0],
 		targetLang: LANGUAGES[0],
 		selectionType: "none",
@@ -155,7 +161,6 @@
 		return /^claude-(opus|sonnet|fable)-(4\.[6-9]|5)/.test(id || "");
 	}
 
-	/** Resolve the proxy URL injected by the server into an absolute URL. */
 	function resolveProxyUrl(raw) {
 		if (!raw) {
 			return "";
@@ -167,10 +172,8 @@
 		}
 	}
 
-	/** Build the upstream /v1/messages URL for the selected provider. */
-	function buildTargetUrl() {
-		var base = (state.provider && state.provider.url) ? state.provider.url : "";
-		base = base.replace(/\/+$/, "");
+	function buildTargetUrl(baseUrl) {
+		var base = (baseUrl || "").replace(/\/+$/, "");
 		if (/\/messages$/.test(base)) {
 			return base;
 		}
@@ -178,7 +181,47 @@
 	}
 
 	/* ------------------------------------------------------------------ *
-	 * settings                                                           *
+	 * browser storage                                                    *
+	 * ------------------------------------------------------------------ */
+
+	function loadProviders() {
+		try {
+			var raw = window.localStorage.getItem(STORE_PROVIDERS);
+			var parsed = raw ? JSON.parse(raw) : {};
+			return (parsed && typeof parsed === "object") ? parsed : {};
+		} catch (e) {
+			return {};
+		}
+	}
+
+	function saveProviders(store) {
+		try {
+			window.localStorage.setItem(STORE_PROVIDERS, JSON.stringify(store));
+		} catch (e) {
+			setStatus(tr("The browser storage is not available, the settings cannot be saved."), "error");
+		}
+	}
+
+	function loadSelection() {
+		try {
+			var raw = window.localStorage.getItem(STORE_SELECTION);
+			var parsed = raw ? JSON.parse(raw) : {};
+			return (parsed && typeof parsed === "object") ? parsed : {};
+		} catch (e) {
+			return {};
+		}
+	}
+
+	function saveSelection(selection) {
+		try {
+			window.localStorage.setItem(STORE_SELECTION, JSON.stringify(selection));
+		} catch (e) {
+			// a selection that cannot be stored is not worth an error
+		}
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * providers and models                                               *
 	 * ------------------------------------------------------------------ */
 
 	function readSettings() {
@@ -199,132 +242,135 @@
 
 		state.settings = settings || null;
 		state.proxyUrl = settings ? resolveProxyUrl(settings.proxy) : "";
-		state.providers = collectProviders(settings);
-		state.models = collectModels(settings);
-
-		if (!state.models.length) {
-			state.models.push({ id: DEFAULT_MODEL_ID, name: DEFAULT_MODEL_ID });
-		}
 	}
 
-	function collectProviders(settings) {
-		var out = [];
-		if (!settings) {
-			return out;
-		}
+	/**
+	 * The providers the server knows about keep their credential on the
+	 * server, the ones the user added in the panel carry their own key.
+	 */
+	function collectProviders() {
+		var list = [];
+		var settings = state.settings;
+		var store = loadProviders();
 
-		function push(name, url) {
-			if (!url) {
-				return;
-			}
-			for (var i = 0; i < out.length; i++) {
-				if (out[i].url === url) {
-					return;
-				}
-			}
-			out.push({ name: name || url, url: url });
-		}
-
-		var providers = settings.providers || {};
-		for (var name in providers) {
-			if (!has(providers, name)) {
-				continue;
-			}
-			var entry = providers[name];
-			push(name, typeof entry === "string" ? entry : (entry && entry.url));
-		}
-
-		var custom = settings.customProviders;
-		if (Array.isArray(custom)) {
-			custom.forEach(function (item) {
-				if (item && item.url) {
-					push(item.name, item.url);
-				}
-			});
-		} else if (custom && typeof custom === "object") {
-			for (var cname in custom) {
-				if (!has(custom, cname)) {
+		if (settings) {
+			var providers = settings.providers || {};
+			for (var name in providers) {
+				if (!has(providers, name)) {
 					continue;
 				}
-				var centry = custom[cname];
-				push(cname, typeof centry === "string" ? centry : (centry && centry.url));
-			}
-		}
-
-		return out;
-	}
-
-	function collectModels(settings) {
-		var list = [];
-		if (!settings) {
-			return list;
-		}
-
-		function already(id) {
-			for (var i = 0; i < list.length; i++) {
-				if (list[i].id === id) {
-					return true;
-				}
-			}
-			return false;
-		}
-
-		var raw = settings.models;
-		if (Array.isArray(raw)) {
-			raw.forEach(function (item) {
-				if (!item) {
-					return;
-				}
-				if (typeof item === "string") {
-					if (!already(item)) {
-						list.push({ id: item, name: item });
-					}
-					return;
-				}
-				var id = item.id || item.model || item.name;
-				if (!id || already(id)) {
-					return;
+				var entry = providers[name];
+				if (!entry || !entry.url) {
+					continue;
 				}
 				list.push({
-					id: id,
-					name: item.name || id,
-					provider: item.provider || item.providerId || "",
-					thinking: item.thinking,
-					fallbacks: item.fallbacks,
-					effort: item.effort
+					id: name,
+					name: name,
+					url: entry.url,
+					custom: false,
+					allowUserKey: entry.allowUserKey === true,
+					versionHeader: true
 				});
-			});
+			}
 		}
 
-		// Actions may reference a model that is not part of the models list.
-		var actions = settings.actions || {};
-		for (var key in actions) {
-			if (!has(actions, key)) {
+		for (var id in store) {
+			if (!has(store, id)) {
 				continue;
 			}
-			var mid = actions[key] && actions[key].model;
-			if (mid && !already(mid)) {
-				list.push({ id: mid, name: mid });
+			var item = store[id];
+			if (!item || !item.custom || !item.url) {
+				continue;
 			}
+			list.push({
+				id: id,
+				name: item.name || id,
+				url: item.url,
+				custom: true,
+				allowUserKey: true,
+				versionHeader: item.versionHeader === true
+			});
 		}
 
 		return list;
 	}
 
-	function defaultModelId() {
-		if (!state.settings) {
-			return DEFAULT_MODEL_ID;
+	function modelsFor(provider) {
+		var out = [];
+		var settings = state.settings;
+		var models = (settings && settings.models) || [];
+		if (!Array.isArray(models)) {
+			return out;
 		}
-		var actions = state.settings.actions || {};
+		for (var i = 0; i < models.length; i++) {
+			var item = models[i];
+			var id = (typeof item === "string") ? item : (item.id || item.model || item.name);
+			if (!id) {
+				continue;
+			}
+			var owner = (typeof item === "object") ? (item.provider || item.providerId || "") : "";
+			if (owner && provider && owner !== provider.id) {
+				continue;
+			}
+			out.push({ id: id, name: (typeof item === "object" && item.name) ? item.name : id });
+		}
+		return out;
+	}
+
+	function defaultModelFor(provider) {
+		// A provider the user added has no models of its own, the model id is
+		// typed by hand.
+		if (provider.custom) {
+			return "";
+		}
+		var settings = state.settings;
+		var actions = (settings && settings.actions) || {};
+		var models = modelsFor(provider);
 		for (var key in actions) {
 			if (!has(actions, key)) {
 				continue;
 			}
-			if (actions[key] && actions[key].model) {
-				return actions[key].model;
+			var mid = actions[key] && actions[key].model;
+			if (!mid) {
+				continue;
+			}
+			for (var i = 0; i < models.length; i++) {
+				if (models[i].id === mid) {
+					return mid;
+				}
 			}
 		}
-		return (state.models[0] && state.models[0].id) || DEFAULT_MODEL_ID;
+		return models.length ? models[0].id : "";
+	}
+
+	function findProvider(id) {
+		for (var i = 0; i < state.providers.length; i++) {
+			if (state.providers[i].id === id) {
+				return state.providers[i];
+			}
+		}
+		return null;
+	}
+
+	function currentKey() {
+		if (!state.provider) {
+			return "";
+		}
+		var store = loadProviders();
+		var item = store[state.provider.id];
+		return (item && item.key) ? String(item.key) : "";
+	}
+
+	function setCurrentKey(key) {
+		var store = loadProviders();
+		var item = store[state.provider.id] || {};
+		if (key) {
+			item.key = key;
+		} else {
+			delete item.key;
+		}
+		store[state.provider.id] = item;
+		saveProviders(store);
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -345,6 +391,14 @@
 	}
 
 	function renderProviders() {
+		var selection = loadSelection();
+		var wanted = selection.provider || "";
+		var provider = findProvider(wanted);
+		if (!provider) {
+			provider = state.providers.length ? state.providers[0] : null;
+		}
+		state.provider = provider;
+
 		if (!state.providers.length) {
 			el.provider.innerHTML = "";
 			el.provider.appendChild(new Option(tr("(no provider configured)"), ""));
@@ -352,37 +406,35 @@
 			return;
 		}
 		el.provider.disabled = false;
-		var current = state.provider ? state.provider.url : state.providers[0].url;
-		fillSelect(el.provider, state.providers, current,
-			function (p) { return p.url; },
+		fillSelect(el.provider, state.providers, provider ? provider.id : "",
+			function (p) { return p.id; },
 			function (p) { return p.name; });
-		state.provider = findProvider(el.provider.value);
 	}
 
 	function renderModels() {
-		var current = state.model ? state.model.id : defaultModelId();
-		fillSelect(el.model, state.models, current,
-			function (m) { return m.id; },
-			function (m) { return m.name; });
-		state.model = findModel(el.model.value);
-	}
+		var list = modelsFor(state.provider);
+		el.modelList.innerHTML = "";
+		list.forEach(function (model) {
+			var option = document.createElement("option");
+			option.value = model.id;
+			option.textContent = model.name;
+			el.modelList.appendChild(option);
+		});
 
-	function findProvider(url) {
-		for (var i = 0; i < state.providers.length; i++) {
-			if (state.providers[i].url === url) {
-				return state.providers[i];
+		var selection = loadSelection();
+		var wanted = selection.model || "";
+		var known = false;
+		for (var i = 0; i < list.length; i++) {
+			if (list[i].id === wanted) {
+				known = true;
+				break;
 			}
 		}
-		return null;
-	}
-
-	function findModel(id) {
-		for (var i = 0; i < state.models.length; i++) {
-			if (state.models[i].id === id) {
-				return state.models[i];
-			}
+		if (!known) {
+			wanted = defaultModelFor(state.provider);
 		}
-		return null;
+		state.modelId = wanted;
+		el.model.value = wanted;
 	}
 
 	function renderActions() {
@@ -415,14 +467,91 @@
 
 	function updateBadge() {
 		var parts = [];
-		if (state.model) {
-			parts.push(state.model.id);
-		}
 		if (state.provider) {
 			parts.push(state.provider.name);
 		}
+		if (state.modelId) {
+			parts.push(state.modelId);
+		}
 		el.badge.textContent = parts.join(" · ");
 		el.badge.title = parts.join(" · ");
+	}
+
+	function renderKeyField() {
+		var provider = state.provider;
+		var key = currentKey();
+		el.key.value = key;
+		el.key.setAttribute("placeholder", provider && provider.custom
+			? tr("API key")
+			: tr("Leave empty to use the server key"));
+
+		if (!provider) {
+			el.keyHint.textContent = "";
+			el.keySave.disabled = true;
+			el.keyClear.disabled = true;
+			el.versionRow.style.display = "none";
+			return;
+		}
+		el.keySave.disabled = false;
+		el.keyClear.disabled = !key;
+		el.keyHint.textContent = provider.custom
+			? tr("The key is stored in this browser only and the request goes straight to the vendor.")
+			: (key
+				? tr("Your own key is used for this provider.")
+				: tr("The key configured on the server is used."));
+
+		// The version header is only in the way of the cross origin check of
+		// some vendors, and it only matters for a direct request.
+		el.versionRow.style.display = provider.custom ? "" : "none";
+		el.versionHeader.checked = provider.versionHeader === true;
+	}
+
+	function renderCustomProviders() {
+		var store = loadProviders();
+		el.cpList.innerHTML = "";
+		var found = false;
+		for (var id in store) {
+			if (!has(store, id)) {
+				continue;
+			}
+			var item = store[id];
+			if (!item || !item.custom) {
+				continue;
+			}
+			found = true;
+			var row = document.createElement("div");
+			row.className = "aiw-cprow";
+
+			var name = document.createElement("span");
+			name.className = "aiw-cpname";
+			name.textContent = item.name || id;
+			name.title = item.url;
+
+			var remove = document.createElement("button");
+			remove.type = "button";
+			remove.className = "aiw-btn aiw-btn-small";
+			remove.textContent = tr("Remove");
+			remove.onclick = function () {
+				var current = loadProviders();
+				delete current[id];
+				saveProviders(current);
+				refreshProviders();
+			};
+
+			row.appendChild(name);
+			row.appendChild(remove);
+			el.cpList.appendChild(row);
+		}
+		el.cpList.style.display = found ? "" : "none";
+	}
+
+	function refreshProviders() {
+		state.providers = collectProviders();
+		renderProviders();
+		renderModels();
+		renderKeyField();
+		renderCustomProviders();
+		updateBadge();
 	}
 
 	function applyStaticLabels() {
@@ -462,6 +591,19 @@
 		el.badge = $("aiw-badge");
 		el.provider = $("aiw-provider");
 		el.model = $("aiw-model");
+		el.modelList = $("aiw-model-list");
+		el.key = $("aiw-key");
+		el.keyHint = $("aiw-key-hint");
+		el.versionRow = $("aiw-version-row");
+		el.versionHeader = $("aiw-version-header");
+		el.keySave = $("aiw-key-save");
+		el.keyClear = $("aiw-key-clear");
+		el.cpName = $("aiw-cp-name");
+		el.cpUrl = $("aiw-cp-url");
+		el.cpKey = $("aiw-cp-key");
+		el.cpAdd = $("aiw-cp-add");
+		el.cpHint = $("aiw-cp-hint");
+		el.cpList = $("aiw-cp-list");
 		el.input = $("aiw-input");
 		el.output = $("aiw-output");
 		el.actions = $("aiw-actions");
@@ -479,16 +621,77 @@
 	function bindEvents() {
 		el.provider.onchange = function () {
 			state.provider = findProvider(el.provider.value);
+			renderModels();
+			renderKeyField();
 			updateBadge();
+			rememberSelection();
 		};
 
 		el.model.onchange = function () {
-			state.model = findModel(el.model.value);
+			state.modelId = el.model.value.trim();
+			updateBadge();
+			rememberSelection();
+		};
+		el.model.oninput = function () {
+			state.modelId = el.model.value.trim();
 			updateBadge();
 		};
 
 		el.lang.onchange = function () {
 			state.targetLang = el.lang.value;
+		};
+
+		el.keySave.onclick = function () {
+			setCurrentKey(el.key.value.trim());
+			renderKeyField();
+			setStatus(tr("The API key was saved in this browser."));
+		};
+
+		el.keyClear.onclick = function () {
+			setCurrentKey("");
+			renderKeyField();
+			setStatus(tr("The API key was reset."));
+		};
+
+		el.versionHeader.onchange = function () {
+			var store = loadProviders();
+			var item = store[state.provider.id] || {};
+			item.versionHeader = el.versionHeader.checked;
+			store[state.provider.id] = item;
+			saveProviders(store);
+			state.provider.versionHeader = el.versionHeader.checked;
+		};
+
+		el.cpAdd.onclick = function () {
+			var name = el.cpName.value.trim();
+			var url = el.cpUrl.value.trim();
+			var key = el.cpKey.value.trim();
+			if (!name || !url) {
+				el.cpHint.textContent = tr("The name and the base URL are required.");
+				return;
+			}
+			if (!/^https:\/\//i.test(url)) {
+				el.cpHint.textContent = tr("The base URL must start with https://");
+				return;
+			}
+			var id = "custom:" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+			if (!id || id === "custom:") {
+				id = "custom:" + Date.now();
+			}
+			var store = loadProviders();
+			store[id] = { custom: true, name: name, url: url.replace(/\/+$/, ""), key: key, versionHeader: el.versionHeader.checked };
+			saveProviders(store);
+			el.cpName.value = "";
+			el.cpUrl.value = "";
+			el.cpKey.value = "";
+			el.cpHint.textContent = "";
+			rememberSelection({ provider: id });
+			refreshProviders();
+			el.provider.value = id;
+			state.provider = findProvider(id);
+			renderModels();
+			renderKeyField();
+			updateBadge();
 		};
 
 		el.generate.onclick = function () {
@@ -530,6 +733,17 @@
 		window.Asc.plugin.onThemeChanged = function (theme) {
 			applyTheme(theme);
 		};
+	}
+
+	function rememberSelection(override) {
+		var selection = loadSelection();
+		if (override) {
+			selection = override;
+		} else {
+			selection.provider = state.provider ? state.provider.id : "";
+			selection.model = state.modelId;
+		}
+		saveSelection(selection);
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -608,7 +822,6 @@
 		if (!text) {
 			return;
 		}
-		var self = this;
 		function fallback() {
 			var area = document.createElement("textarea");
 			area.value = text;
@@ -666,18 +879,18 @@
 	}
 
 	function buildRequestBody() {
-		var model = state.model || { id: DEFAULT_MODEL_ID };
+		var modelId = state.modelId || DEFAULT_MODEL_ID;
 		var body = {
-			model: model.id,
+			model: modelId,
 			max_tokens: DEFAULT_MAX_TOKENS,
 			system: SYSTEM_PROMPT,
 			messages: [{ role: "user", content: buildUserPrompt() }],
 			stream: true
 		};
 
-		var thinking = (model.thinking !== undefined) ? !!model.thinking : supportsAdaptiveThinking(model.id);
-		var fallbacks = (model.fallbacks !== undefined) ? !!model.fallbacks : isClaude5(model.id);
-		var effort = model.effort || (isClaude5(model.id) ? DEFAULT_EFFORT : "");
+		var thinking = supportsAdaptiveThinking(modelId);
+		var fallbacks = isClaude5(modelId);
+		var effort = isClaude5(modelId) ? DEFAULT_EFFORT : "";
 
 		if (thinking) {
 			body.thinking = { type: "adaptive" };
@@ -691,9 +904,41 @@
 		return body;
 	}
 
-	function buildEnvelope() {
+	function sessionToken() {
+		var info = window.Asc.plugin && window.Asc.plugin.info;
+		return (info && info.jwt) ? info.jwt : "";
+	}
+
+	/**
+	 * Build the request. A provider the server knows about goes through
+	 * /ai-proxy - the credential is injected there, the user key (if any) is
+	 * passed along in the envelope. A provider the user added is called from
+	 * the browser with its own key.
+	 */
+	function buildRequest() {
+		var provider = state.provider;
 		var body = buildRequestBody();
-		var headers = {
+		var key = currentKey();
+		var target = buildTargetUrl(provider.url);
+
+		if (provider.custom) {
+			var directHeaders = {
+				"content-type": "application/json"
+			};
+			if (key) {
+				directHeaders["authorization"] = "Bearer " + key;
+			}
+			if (provider.versionHeader) {
+				directHeaders["anthropic-version"] = API_VERSION;
+			}
+			return {
+				url: target,
+				headers: directHeaders,
+				data: JSON.stringify(body)
+			};
+		}
+
+		var proxyHeaders = {
 			"content-type": "application/json",
 			"anthropic-version": API_VERSION,
 			// The proxy pipes the upstream bytes through untouched, so ask the
@@ -702,35 +947,44 @@
 			"accept-encoding": "identity"
 		};
 		if (body.fallbacks) {
-			headers["anthropic-beta"] = FALLBACK_BETA;
+			proxyHeaders["anthropic-beta"] = FALLBACK_BETA;
 		}
-		return {
-			target: buildTargetUrl(),
+		var envelope = {
+			target: target,
 			method: "POST",
-			headers: headers,
+			headers: proxyHeaders,
 			data: JSON.stringify(body)
 		};
-	}
-
-	function sessionToken() {
-		var info = window.Asc.plugin && window.Asc.plugin.info;
-		return (info && info.jwt) ? info.jwt : "";
+		if (key) {
+			envelope.key = key;
+		}
+		return {
+			url: state.proxyUrl,
+			headers: {
+				"Content-Type": "application/json",
+				"Authorization": "Bearer " + sessionToken()
+			},
+			data: JSON.stringify(envelope)
+		};
 	}
 
 	function generate() {
 		if (state.busy) {
 			return;
 		}
-		if (!state.proxyUrl) {
-			setStatus(tr("The server did not publish any AI settings. Configure aiSettings.providers, aiSettings.actions and aiSettings.models in the DocumentServer configuration."), "error");
-			return;
-		}
 		if (!state.provider) {
 			setStatus(tr("No AI provider is configured on the server."), "error");
 			return;
 		}
-		var token = sessionToken();
-		if (!token) {
+		if (!state.provider.custom && !state.proxyUrl) {
+			setStatus(tr("The server did not publish any AI settings. Configure aiSettings.providers, aiSettings.actions and aiSettings.models in the DocumentServer configuration."), "error");
+			return;
+		}
+		if (state.provider.custom && !currentKey()) {
+			setStatus(tr("This provider needs an API key."), "error");
+			return;
+		}
+		if (!state.provider.custom && !sessionToken()) {
 			setStatus(tr("No editor session token is available, the request cannot be authorised."), "error");
 			return;
 		}
@@ -746,19 +1000,17 @@
 
 		state.controller = window.AbortController ? new window.AbortController() : null;
 
+		var request = buildRequest();
 		var options = {
 			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"Authorization": "Bearer " + token
-			},
-			body: JSON.stringify(buildEnvelope())
+			headers: request.headers,
+			body: request.data
 		};
 		if (state.controller) {
 			options.signal = state.controller.signal;
 		}
 
-		window.fetch(state.proxyUrl, options).then(function (response) {
+		window.fetch(request.url, options).then(function (response) {
 			if (!response.ok) {
 				return response.text().then(function (text) {
 					throw new Error(describeHttpError(response.status, text));
@@ -1001,15 +1253,13 @@
 
 		readSettings();
 		applyStaticLabels();
-		renderProviders();
-		renderModels();
+		refreshProviders();
 		renderLanguages();
 		renderActions();
-		updateBadge();
 		applyTheme(window.Asc.plugin.theme);
 		updateSelectionInfo();
 
-		if (!state.proxyUrl) {
+		if (!state.proxyUrl && !state.providers.length) {
 			setStatus(tr("The server did not publish any AI settings. Configure aiSettings.providers, aiSettings.actions and aiSettings.models in the DocumentServer configuration."), "error");
 		} else {
 			setStatus("");

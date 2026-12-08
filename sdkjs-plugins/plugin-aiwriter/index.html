@@ -33,10 +33,46 @@
             </label>
             <label class="aiw-field">
                 <span class="aiw-label" data-i18n="Model">Model</span>
-                <select id="aiw-model" class="aiw-select"></select>
+                <input id="aiw-model" class="aiw-input" list="aiw-model-list" spellcheck="false" autocomplete="off">
+                <datalist id="aiw-model-list"></datalist>
             </label>
             <span class="aiw-badge" id="aiw-badge"></span>
         </div>
+
+        <details class="aiw-more" id="aiw-more">
+            <summary data-i18n="API settings">API settings</summary>
+
+            <div class="aiw-block">
+                <div class="aiw-label" data-i18n="API key">API key</div>
+                <input id="aiw-key" type="password" class="aiw-input" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="Leave empty to use the server key"
+                       placeholder="Leave empty to use the server key">
+                <div class="aiw-row">
+                    <button type="button" class="aiw-btn" id="aiw-key-save" data-i18n="Save">Save</button>
+                    <button type="button" class="aiw-btn" id="aiw-key-clear" data-i18n="Reset">Reset</button>
+                </div>
+                <div class="aiw-hint" id="aiw-key-hint"></div>
+                <label class="aiw-check" id="aiw-version-row">
+                    <input type="checkbox" id="aiw-version-header">
+                    <span data-i18n="Send the anthropic-version header">Send the anthropic-version header</span>
+                </label>
+            </div>
+
+            <div class="aiw-block">
+                <div class="aiw-label" data-i18n="Custom provider">Custom provider</div>
+                <input id="aiw-cp-name" type="text" class="aiw-input" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="Name" placeholder="Name">
+                <input id="aiw-cp-url" type="text" class="aiw-input" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="Anthropic compatible base URL" placeholder="Anthropic compatible base URL">
+                <input id="aiw-cp-key" type="password" class="aiw-input" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="API key" placeholder="API key">
+                <div class="aiw-row">
+                    <button type="button" class="aiw-btn" id="aiw-cp-add" data-i18n="Add">Add</button>
+                </div>
+                <div class="aiw-hint" id="aiw-cp-hint"></div>
+                <div id="aiw-cp-list" class="aiw-cplist"></div>
+            </div>
+        </details>
 
         <div class="aiw-block">
             <div class="aiw-block-head">

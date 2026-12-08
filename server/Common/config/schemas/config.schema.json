@@ -74,7 +74,25 @@
         "providers": {
           "type": "object",
           "description": "AI service providers configuration",
-          "additionalProperties": true,
+          "additionalProperties": {
+            "type": "object",
+            "description": "A model provider the /ai-proxy endpoint may relay to",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Base URL of the provider, the request target has to start with it"
+              },
+              "key": {
+                "type": "string",
+                "description": "Credential of the provider, injected by the proxy"
+              },
+              "allowUserKey": {
+                "type": "boolean",
+                "description": "Let the caller replace the credential with its own key, which is then sent along with the request"
+              }
+            },
+            "additionalProperties": true
+          },
           "x-scope": ["admin", "tenant"]
         },
         "customProviders": {

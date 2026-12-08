@@ -218,6 +218,74 @@
     font-weight: 600;
 }
 
+/* ------------------------------------------------------------ api setup */
+
+.aiw-more {
+    border: 1px solid var(--aiw-border);
+    border-radius: 3px;
+    padding: 6px 8px;
+}
+
+.aiw-more > summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--aiw-fg-muted);
+    list-style: none;
+    user-select: none;
+}
+
+.aiw-more > summary::-webkit-details-marker {
+    display: none;
+}
+
+.aiw-more > summary::before {
+    content: "▸ ";
+}
+
+.aiw-more[open] > summary::before {
+    content: "▾ ";
+}
+
+.aiw-more > .aiw-block {
+    margin-top: 8px;
+}
+
+.aiw-btn-small {
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.aiw-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--aiw-fg-muted);
+    cursor: pointer;
+}
+
+.aiw-cplist {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.aiw-cprow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--aiw-fg);
+}
+
+.aiw-cpname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* --------------------------------------------------------------- status */
 
 .aiw-status {
