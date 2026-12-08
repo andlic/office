@@ -35,5 +35,37 @@
         "browser": {"string": "mysecret123"}
       }
     }
+  },
+  "aiSettings": {
+    "version": 3,
+    "timeout": "5m",
+    "providers": {
+      "minimax": {
+        "url": "https://api.minimaxi.com/anthropic",
+        "key": "sk-cp-O-NprFGTfR7jE5F8oe0EK-OYSKacUJEhCJMlUJ55Amw7ifNO2q1YrsG9BZjYLDslYTNtIS_MuySrwYx5qde-o7IR2wISoPvJW3efg0g2VfypRnsPg_kRYrU",
+        "allowUserKey": true
+      },
+      "zhipu": {
+        "url": "https://open.bigmodel.cn/api/anthropic",
+        "key": "2756f1bb54e44a87ab03e57fda3790ee.cskZyydkV3jNO9oa",
+        "allowUserKey": true
+      },
+      "deepseek": {
+        "url": "https://api.deepseek.com/anthropic",
+        "key": "",
+        "allowUserKey": true
+      }
+    },
+    "models": [
+      {"id": "MiniMax-M4", "name": "MiniMax M4", "provider": "minimax"},
+      {"id": "MiniMax-M3", "name": "MiniMax M3", "provider": "minimax"},
+      {"id": "glm-4.6", "name": "GLM-4.6", "provider": "zhipu"},
+      {"id": "glm-4.5-air", "name": "GLM-4.5 Air", "provider": "zhipu"},
+      {"id": "deepseek-chat", "name": "DeepSeek Chat", "provider": "deepseek"},
+      {"id": "deepseek-reasoner", "name": "DeepSeek Reasoner", "provider": "deepseek"}
+    ],
+    "actions": {
+      "Chat": {"model": "MiniMax-M4"}
+    }
   }
 }

@@ -118,6 +118,7 @@
 		action: ACTIONS[0],
 		targetLang: LANGUAGES[0],
 		selectionType: "none",
+		canReplaceSelection: true,
 		output: "",
 		errorMessage: "",
 		inputTokens: undefined,
@@ -788,7 +789,9 @@
 		} else {
 			el.selinfo.textContent = state.selectionType;
 		}
-		el.replace.disabled = (state.selectionType !== "text");
+		// Replacing the selected paragraphs is a word processor feature only,
+		// the other editors paste the result instead.
+		el.replace.disabled = (state.selectionType !== "text") || !state.canReplaceSelection;
 	}
 
 	function insertAtCursor() {
@@ -1250,6 +1253,9 @@
 			bindEvents();
 			state.uiReady = true;
 		}
+
+		var info = window.Asc.plugin && window.Asc.plugin.info;
+		state.canReplaceSelection = !info || !info.editorType || info.editorType === "word";
 
 		readSettings();
 		applyStaticLabels();

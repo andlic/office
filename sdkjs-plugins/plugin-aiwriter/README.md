@@ -20,7 +20,9 @@ selected.
 * Puts the answer back into the document: `PasteText` inserts it at the cursor
   (replacing the selection, as a normal paste does), `ReplaceTextSmart`
   rewrites the selected paragraphs one by one.
-* Works in the document editor (`word`).
+* Works in the document, spreadsheet and presentation editors. Replacing the
+  selected paragraphs is a word processor feature, in the other editors the
+  button stays disabled and the result is pasted.
 
 ## Providers and keys
 

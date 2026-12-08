@@ -116,6 +116,12 @@ RUN rm -rf ${DS_DOC_ROOT}/sdkjs ${DS_DOC_ROOT}/web-apps && \
     # 别用 PNG 覆盖 doc-formats/formats@2.5x.svg —— 必须是真 SVG（PNG 会致图标加载抛错）
     rm -f /tmp/sdkjs-deploy.tar.gz /tmp/webapps-deploy.tar.gz
 
+# 3b. 自定义插件（sdkjs-plugins/ 不在 sdkjs-deploy.tar.gz 里，单独打）
+#     基础镜像自带 marketplace/ 和 v1/（插件 SDK），这里只追加自己的插件目录。
+COPY plugins.tar.gz /tmp/plugins.tar.gz
+RUN tar -xzf /tmp/plugins.tar.gz -C ${DS_DOC_ROOT}/sdkjs-plugins/ && \
+    rm -f /tmp/plugins.tar.gz
+
 # 4. dictionaries, schemas, fonts, templates（tar 顶层即目录名）
 #    dictionaries/schema/templates 沿用原有 strip=1 行为不动；core-fonts 见下方注释
 COPY dictionaries.tar.gz /tmp/dictionaries.tar.gz

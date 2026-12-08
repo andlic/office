@@ -44,7 +44,7 @@
                 }
             ],
             "isViewer": false,
-            "EditorsSupport": [ "word" ],
+            "EditorsSupport": [ "word", "cell", "slide" ],
             "type": "panelRight",
             "isVisual": true,
             "isModal": false,
