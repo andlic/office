@@ -1,0 +1,237 @@
+/*
+ (c) Copyright Ascensio System SIA 2026
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+ */
+
+.aiw-body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.aiw-root {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.aiw-root *,
+.aiw-root *::before,
+.aiw-root *::after {
+    box-sizing: inherit;
+}
+
+/* ---------------------------------------------------------------- header */
+
+.aiw-badge {
+    font-size: 11px;
+    color: var(--aiw-fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* --------------------------------------------------------------- blocks */
+
+.aiw-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.aiw-block-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.aiw-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--aiw-fg-muted);
+}
+
+.aiw-hint {
+    font-size: 11px;
+    color: var(--aiw-fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.aiw-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.aiw-row-inline {
+    align-items: center;
+}
+
+/* -------------------------------------------------------------- controls */
+
+.aiw-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1 1 0;
+}
+
+.aiw-settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.aiw-settings .aiw-badge {
+    flex: 1 0 100%;
+}
+
+.aiw-select,
+.aiw-input,
+.aiw-textarea {
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--aiw-fg);
+    background-color: var(--aiw-bg-input);
+    border: 1px solid var(--aiw-border);
+    border-radius: 3px;
+    padding: 5px 6px;
+    width: 100%;
+    min-width: 0;
+}
+
+.aiw-select:focus,
+.aiw-input:focus,
+.aiw-textarea:focus {
+    outline: none;
+    border-color: var(--aiw-accent);
+}
+
+.aiw-select {
+    padding: 4px 4px;
+}
+
+.aiw-select-lang {
+    flex: 0 0 96px;
+    width: 96px;
+}
+
+.aiw-textarea {
+    resize: vertical;
+    min-height: 72px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.aiw-textarea-input {
+    min-height: 88px;
+}
+
+.aiw-textarea-output {
+    min-height: 132px;
+    background-color: var(--aiw-bg-output);
+}
+
+.aiw-btn {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--aiw-fg);
+    background-color: var(--aiw-bg-btn);
+    border: 1px solid var(--aiw-border);
+    border-radius: 3px;
+    padding: 5px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.aiw-btn:hover:not(:disabled) {
+    background-color: var(--aiw-hover);
+}
+
+.aiw-btn:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+.aiw-btn-primary {
+    background-color: var(--aiw-accent);
+    border-color: var(--aiw-accent);
+    color: var(--aiw-accent-fg);
+    font-weight: 600;
+}
+
+.aiw-btn-primary:hover:not(:disabled) {
+    background-color: var(--aiw-accent-hover);
+}
+
+/* -------------------------------------------------------------- actions */
+
+.aiw-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.aiw-action {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--aiw-fg);
+    background-color: var(--aiw-bg-btn);
+    border: 1px solid var(--aiw-border);
+    border-radius: 12px;
+    padding: 3px 10px;
+    cursor: pointer;
+}
+
+.aiw-action:hover {
+    background-color: var(--aiw-hover);
+}
+
+.aiw-action.active {
+    background-color: var(--aiw-accent);
+    border-color: var(--aiw-accent);
+    color: var(--aiw-accent-fg);
+    font-weight: 600;
+}
+
+/* --------------------------------------------------------------- status */
+
+.aiw-status {
+    font-size: 12px;
+    color: var(--aiw-fg-muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-height: 16px;
+}
+
+.aiw-status.error {
+    color: var(--aiw-danger);
+}
+
+.aiw-status.busy {
+    color: var(--aiw-accent);
+}

@@ -1,0 +1,61 @@
+{
+    "name": "AI Writer",
+    "nameLocale": {
+        "zh-CN": "AI 写作助手",
+        "ru": "AI-редактор",
+        "fr": "Rédacteur IA",
+        "es": "Escritor IA",
+        "de": "KI-Autor"
+    },
+    "guid": "asc.{F0746F8A-86FD-464E-9BDB-4BEF85112DF9}",
+    "version": "1.0.0",
+    "baseUrl": "",
+    "variations": [
+        {
+            "description": "AI writing assistant",
+            "descriptionLocale": {
+                "zh-CN": "AI 写作助手",
+                "ru": "AI-редактор",
+                "fr": "Rédacteur IA",
+                "es": "Escritor IA",
+                "de": "KI-Autor"
+            },
+            "url": "index.html",
+            "icons": [
+                "resources/light/icon.png",
+                "resources/light/icon@2x.png"
+            ],
+            "icons2": [
+                {
+                    "style": "light",
+                    "100%": { "normal": "resources/light/icon.png" },
+                    "125%": { "normal": "resources/light/icon@1.25x.png" },
+                    "150%": { "normal": "resources/light/icon@1.5x.png" },
+                    "175%": { "normal": "resources/light/icon@1.75x.png" },
+                    "200%": { "normal": "resources/light/icon@2x.png" }
+                },
+                {
+                    "style": "dark",
+                    "100%": { "normal": "resources/dark/icon.png" },
+                    "125%": { "normal": "resources/dark/icon@1.25x.png" },
+                    "150%": { "normal": "resources/dark/icon@1.5x.png" },
+                    "175%": { "normal": "resources/dark/icon@1.75x.png" },
+                    "200%": { "normal": "resources/dark/icon@2x.png" }
+                }
+            ],
+            "isViewer": false,
+            "EditorsSupport": [ "word" ],
+            "type": "panelRight",
+            "isVisual": true,
+            "isModal": false,
+            "isInsideMode": true,
+            "isCanDocked": false,
+            "initDataType": "none",
+            "initData": "",
+            "initOnSelectionChanged": true,
+            "events": [ "onAIPluginSettings" ],
+            "buttons": [],
+            "size": [ 460, 700 ]
+        }
+    ]
+}

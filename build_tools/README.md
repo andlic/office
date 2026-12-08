@@ -34,3 +34,53 @@ sudo ./docker_build_reload.sh
 ```
 
 完整步骤见 [MANUAL.md](./MANUAL.md)。
+
+## AI 写作助手插件
+
+`sdkjs-plugins/plugin-aiwriter/` 是一个自定义的 ONLYOFFICE 插件，停在编辑器右侧
+面板里，用大模型润色/扩写/精简/续写/翻译/总结选中的文字，并把结果写回文档。
+
+模型请求不直接从浏览器发（`api.anthropic.com` 的 CORS 预检返回 403，密钥也不能
+进浏览器），而是走 DocumentServer 自带的 `/ai-proxy`：它用编辑器会话令牌鉴权，
+校验目标 URL 属于已配置的服务商，然后注入服务商凭据并把响应原样流回来。
+
+### 服务端配置
+
+`custom-local.json` 里已经带了 `aiSettings` 骨架（key 是空的）：
+
+```json
+"aiSettings": {
+  "version": 3,
+  "timeout": "5m",
+  "providers": {
+    "anthropic": {"url": "https://api.anthropic.com", "key": ""}
+  },
+  "models": [{"id": "claude-opus-5-5", "name": "Claude Opus 5.5"}],
+  "actions": {"Chat": {"model": "claude-opus-5-5"}}
+}
+```
+
+密钥不进镜像。部署时把带 key 的 `aiSettings` 挂进去，entrypoint 启动时会合并进
+`/etc/onlyoffice/documentserver/local.json`：
+
+```bash
+cat > ai-local.json <<'EOF'
+{
+  "aiSettings": {
+    "providers": {
+      "anthropic": {"url": "https://api.anthropic.com", "key": "sk-ant-..."}
+    }
+  }
+}
+EOF
+
+docker run -d --name onlyoffice-documentserver -p 80:80 \
+  -v "$PWD/ai-local.json:/etc/onlyoffice/documentserver/ai-local.json:ro" \
+  onlyoffice/documentserver:local
+```
+
+注意 `aiSettings.actions` 里至少要有一个 action 指定 model，否则服务端不会下发
+AI 配置，插件会一直提示"服务端没有下发 AI 配置"。
+
+插件本身的说明（动作列表、模型参数规则、部署方式）见
+[`sdkjs-plugins/plugin-aiwriter/README.md`](../sdkjs-plugins/plugin-aiwriter/README.md)。

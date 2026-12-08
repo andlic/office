@@ -54,6 +54,28 @@ if [ -d /opt/onlyoffice-example-docs ]; then
     echo "[entrypoint] eCTD demo docs staged for userAddr=$USERADDR"
 fi
 
+# AI 配置注入：把 /etc/onlyoffice/documentserver/ai-local.json 里的 aiSettings
+# 合并进 local.json。密钥不写进镜像（custom-local.json 里的 key 是空的），
+# 部署时用 volume 挂载这个文件即可，例如：
+#   -v ./ai-local.json:/etc/onlyoffice/documentserver/ai-local.json:ro
+AI_LOCAL="/etc/onlyoffice/documentserver/ai-local.json"
+if [ -f "$AI_LOCAL" ]; then
+    if node -e '
+        const fs = require("fs");
+        const [target, extra] = process.argv.slice(1);
+        const base = JSON.parse(fs.readFileSync(target, "utf8"));
+        const add = JSON.parse(fs.readFileSync(extra, "utf8"));
+        if (!add.aiSettings) { console.error("ai-local.json has no aiSettings key"); process.exit(1); }
+        base.aiSettings = Object.assign({}, base.aiSettings || {}, add.aiSettings);
+        fs.writeFileSync(target, JSON.stringify(base, null, 2));
+    ' "/etc/onlyoffice/documentserver/local.json" "$AI_LOCAL"; then
+        chown ds:ds "/etc/onlyoffice/documentserver/local.json" 2>/dev/null || true
+        echo "[entrypoint] aiSettings merged from $AI_LOCAL"
+    else
+        echo "[entrypoint] WARNING: failed to merge $AI_LOCAL" >&2
+    fi
+fi
+
 # forcesave → 主文件同步守护（详见 /usr/local/bin/forcesave-main-sync.sh 头注释）。
 # 点 Save(forcesave/status 6) 时 example 只写 <file>-history/<file> 崩溃副本，
 # 主文件要等 status 2（最后一人关闭且仍有未保存改动）才更新。守护把副本回写主文件。

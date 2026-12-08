@@ -80,6 +80,16 @@ cp "$HERE/forcesave-main-sync.sh" "$CTX_DIR/forcesave-main-sync.sh"
 cp "$DS_DIR/web-client/docs/WHO eCTD Guidance for Industry v1.0.pdf" \
    "$CTX_DIR/WHO eCTD Guidance for Industry v1.0.pdf"
 
+# 自定义插件：sdkjs-plugins/ 不在 sdkjs-deploy.tar.gz 里（那里只有 sdkjs/），
+# 单独打一个小 tar。基础镜像自带 sdkjs-plugins/{marketplace,v1}，这里只追加自己的插件。
+if [[ -d "$DS_DIR/sdkjs-plugins/plugin-aiwriter" ]]; then
+  echo "  • plugins.tar.gz (自定义插件)"
+  tar -czf "$CTX_DIR/plugins.tar.gz" -C "$DS_DIR/sdkjs-plugins" plugin-aiwriter
+else
+  # 没有插件时也要生成一个合法空 tar —— Dockerfile 的 COPY 要求文件存在
+  tar -czf "$CTX_DIR/plugins.tar.gz" -T /dev/null
+fi
+
 if [[ "$SKIP_TAR" -eq 0 ]]; then
   echo
   echo "=== 2. 把大目录打包成 tar.gz ==="
