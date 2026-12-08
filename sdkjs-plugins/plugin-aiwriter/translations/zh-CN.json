@@ -47,5 +47,6 @@
     "Request failed with status": "请求失败，状态码",
     "The model declined this request. Try to rephrase it.": "模型拒绝了本次请求，请换一种说法。",
     "The model returned an error.": "模型返回了错误。",
+    "The server returned an unreadable answer.": "服务端返回了无法解析的内容。",
     "(no provider configured)": "（未配置服务商）"
 }

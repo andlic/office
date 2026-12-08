@@ -113,6 +113,7 @@
 		targetLang: LANGUAGES[0],
 		selectionType: "none",
 		output: "",
+		errorMessage: "",
 		inputTokens: undefined,
 		outputTokens: undefined,
 		busy: false,
@@ -737,6 +738,7 @@
 		state.output = "";
 		state.inputTokens = undefined;
 		state.outputTokens = undefined;
+		state.errorMessage = "";
 		el.output.value = "";
 		el.tokeninfo.textContent = "";
 		setBusy(true);
@@ -767,7 +769,18 @@
 				return readEventStream(response);
 			}
 			return response.text().then(function (text) {
-				var parsed = JSON.parse(text);
+				var parsed = null;
+				try {
+					parsed = JSON.parse(text);
+				} catch (e) {
+					throw new Error(tr("The server returned an unreadable answer.") + " " + text.substring(0, 300));
+				}
+				// The proxy pipes the upstream answer through without copying its
+				// status code, so an upstream error arrives as HTTP 200 with an
+				// error body. Report it instead of showing an empty answer.
+				if (parsed && parsed.error) {
+					throw new Error(describeUpstreamError(parsed.error));
+				}
 				appendText(collectText(parsed));
 				if (parsed.usage) {
 					state.inputTokens = parsed.usage.input_tokens;
@@ -778,7 +791,9 @@
 		}).then(function () {
 			setBusy(false);
 			state.controller = null;
-			if (!state.output) {
+			if (state.errorMessage) {
+				setStatus(state.errorMessage, "error");
+			} else if (!state.output) {
 				setStatus(tr("The model returned an empty answer."));
 			} else {
 				setStatus(tr("Done."));
@@ -792,6 +807,16 @@
 			}
 			setStatus((error && error.message) ? error.message : String(error), "error");
 		});
+	}
+
+	function describeUpstreamError(error) {
+		if (!error) {
+			return tr("The model returned an error.");
+		}
+		if (typeof error === "string") {
+			return error;
+		}
+		return error.message || JSON.stringify(error);
 	}
 
 	function describeHttpError(status, text) {
@@ -889,7 +914,8 @@
 					break;
 				case "message_delta":
 					if (payload.delta && payload.delta.stop_reason === "refusal") {
-						setStatus(tr("The model declined this request. Try to rephrase it."), "error");
+						state.errorMessage = tr("The model declined this request. Try to rephrase it.");
+						setStatus(state.errorMessage, "error");
 					}
 					// Some providers report the input tokens only in the final
 					// message_delta, others only in message_start — take both.
@@ -904,7 +930,8 @@
 					renderUsage();
 					break;
 				case "error":
-					setStatus((payload.error && payload.error.message) || tr("The model returned an error."), "error");
+					state.errorMessage = describeUpstreamError(payload.error);
+					setStatus(state.errorMessage, "error");
 					break;
 				default:
 					break;

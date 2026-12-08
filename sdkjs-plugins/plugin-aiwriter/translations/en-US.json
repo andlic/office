@@ -47,5 +47,6 @@
     "Request failed with status": "Request failed with status",
     "The model declined this request. Try to rephrase it.": "The model declined this request. Try to rephrase it.",
     "The model returned an error.": "The model returned an error.",
+    "The server returned an unreadable answer.": "The server returned an unreadable answer.",
     "(no provider configured)": "(no provider configured)"
 }
