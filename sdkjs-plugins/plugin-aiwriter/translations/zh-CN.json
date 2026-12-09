@@ -68,5 +68,6 @@
     "The base URL must start with https://": "基础地址必须以 https:// 开头。",
     "This provider needs an API key.": "该服务商需要填写 API Key。",
     "The browser storage is not available, the settings cannot be saved.": "浏览器存储不可用，设置无法保存。",
-    "Send the anthropic-version header": "发送 anthropic-version 请求头"
+    "Send the anthropic-version header": "发送 anthropic-version 请求头",
+    "The key configured on the server is used. Save to replace it.": "当前使用服务端配置的 Key。保存即可替换。"
 }

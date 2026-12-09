@@ -55,15 +55,18 @@ DocumentServer 自带的 `/ai-proxy`：它用编辑器会话令牌鉴权，校�
 "aiSettings": {
   "version": 3,
   "timeout": "5m",
+  "exposeProviderKeys": true,
   "providers": {
     "minimax":  {"url": "https://api.minimaxi.com/anthropic",    "key": "sk-cp-...", "allowUserKey": true},
     "zhipu":    {"url": "https://open.bigmodel.cn/api/anthropic", "key": "2756...",  "allowUserKey": true},
     "deepseek": {"url": "https://api.deepseek.com/anthropic",     "key": "",         "allowUserKey": true}
   },
   "models": [
-    {"id": "MiniMax-M4",    "name": "MiniMax M4",    "provider": "minimax"},
-    {"id": "glm-4.6",       "name": "GLM-4.6",       "provider": "zhipu"},
-    {"id": "deepseek-chat", "name": "DeepSeek Chat", "provider": "deepseek"}
+    {"id": "MiniMax-M4",        "name": "MiniMax M4",        "provider": "minimax"},
+    {"id": "MiniMax-M3.1-Flash","name": "MiniMax M3.1 Flash","provider": "minimax"},
+    {"id": "glm-5.4",           "name": "GLM-5.4",           "provider": "zhipu"},
+    {"id": "glm-5.3-flash",     "name": "GLM-5.3 Flash",     "provider": "zhipu"},
+    {"id": "deepseek-chat",     "name": "DeepSeek Chat",     "provider": "deepseek"}
   ],
   "actions": {"Chat": {"model": "MiniMax-M4"}}
 }
@@ -72,6 +75,11 @@ DocumentServer 自带的 `/ai-proxy`：它用编辑器会话令牌鉴权，校�
 `allowUserKey: true` 表示允许用户在插件面板里填自己的 key 覆盖服务端那份——
 用户填的 key 放在请求体的 `key` 字段里，仍然由 proxy 注入，不会出现在上游请求
 头的日志里；服务端没配 key 的服务商（比如上面的 deepseek），就等用户填。
+
+`exposeProviderKeys: true` 让服务端把 key 一并下发给插件，插件的 API Key 输入框
+就会**默认填上**服务端配置的 key（可以改）。不打开的话（上游默认）服务端会把 key
+从下发的配置里剥掉，输入框是空的、实际用服务端那份。代价是：打开后**任何打开文档
+的浏览器都会拿到这些 key**，所以它是显式开启的。
 
 想换 key 或加服务商，部署时把带 `aiSettings` 的文件挂进去，entrypoint 启动时
 会合并进 `/etc/onlyoffice/documentserver/local.json`：

@@ -68,5 +68,6 @@
     "The base URL must start with https://": "The base URL must start with https://",
     "This provider needs an API key.": "This provider needs an API key.",
     "The browser storage is not available, the settings cannot be saved.": "The browser storage is not available, the settings cannot be saved.",
-    "Send the anthropic-version header": "Send the anthropic-version header"
+    "Send the anthropic-version header": "Send the anthropic-version header",
+    "The key configured on the server is used. Save to replace it.": "The key configured on the server is used. Save to replace it."
 }

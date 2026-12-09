@@ -14,6 +14,7 @@
     "providers": {},
     "version": 3,
     "timeout": "5m",
+    "exposeProviderKeys": false,
     "allowedCorsOrigins": ["https://onlyoffice.github.io", "https://onlyoffice-plugins.github.io"],
     "proxy": ""
   },

@@ -391,8 +391,12 @@ async function getPluginSettingsForInterface(ctx) {
     }
   }
 
-  //remove keys from providers
-  if (pluginSettings?.providers) {
+  // Remove the credentials from the providers unless the administrator asks
+  // for them to be published. A plugin that shows the configured key to the
+  // user needs it, but every browser that opens a document would receive it
+  // then, so it stays opt in.
+  const tenExposeProviderKeys = ctx.getCfg('aiSettings.exposeProviderKeys', cfgAiSettings.exposeProviderKeys);
+  if (pluginSettings?.providers && !tenExposeProviderKeys) {
     for (const key in pluginSettings.providers) {
       if (pluginSettings.providers[key]?.key) {
         pluginSettings.providers[key].key = '';

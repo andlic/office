@@ -42,7 +42,9 @@ their model list come from the server configuration (`aiSettings.providers` and
 },
 "models": [
   {"id": "MiniMax-M4",     "name": "MiniMax M4",       "provider": "minimax"},
-  {"id": "glm-4.6",        "name": "GLM-4.6",          "provider": "zhipu"},
+  {"id": "MiniMax-M3.1-Flash", "name": "MiniMax M3.1 Flash", "provider": "minimax"},
+  {"id": "glm-5.4",        "name": "GLM-5.4",          "provider": "zhipu"},
+  {"id": "glm-5.3-flash",  "name": "GLM-5.3 Flash",    "provider": "zhipu"},
   {"id": "deepseek-chat",  "name": "DeepSeek Chat",    "provider": "deepseek"}
 ]
 ```
@@ -55,16 +57,35 @@ a configured provider and injects the credential.
 
 ### Your own key
 
-The **API key** field replaces the credential of the selected provider. The key
-is kept in the browser storage of the panel, is sent along with the request and
-is injected by the proxy in the same place as the server side credential — it
-is never written into the outgoing headers of the upstream request, so it does
-not show up in the debug log of the proxy either.
+The **API key** field shows the credential of the selected provider and
+replaces it when you save another one. The key is kept in the browser storage
+of the panel, is sent along with the request and is injected by the proxy in
+the same place as the server side credential — it is never written into the
+outgoing headers of the upstream request, so it does not show up in the debug
+log of the proxy either.
 
 A provider only accepts a user key when it is declared with
 `"allowUserKey": true`; for every other provider the field has no effect.
 
-Leaving the field empty switches back to the credential of the server.
+The **Reset** button drops the key you saved and switches back to the one of
+the server.
+
+For the field to show the configured key at all, the server has to publish it:
+
+```json
+"aiSettings": {
+  "exposeProviderKeys": true
+}
+```
+
+Without that flag the server strips the credentials from the settings it sends
+to the plugins (the default), the field stays empty and the server side key is
+used behind the scenes. With the flag on, every browser that opens a document
+receives the credentials of the configured providers — that is the price of
+showing them, so it stays opt in.
+
+Only a key you saved yourself travels with the request. The key of the server
+is already known there and does not have to be sent.
 
 ### A custom provider
 

@@ -38,28 +38,52 @@
       "type": "object",
       "description": "AI integration settings for document processing and AI-powered features",
       "additionalProperties": false,
-      "x-scope": ["admin", "tenant"],
+      "x-scope": [
+        "admin",
+        "tenant"
+      ],
       "properties": {
         "version": {
           "type": "integer",
           "description": "AI settings schema version",
           "minimum": 1,
-          "x-scope": ["admin", "tenant"]
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
         },
         "timeout": {
           "type": "string",
           "description": "Default timeout for AI API requests (e.g., '5m', '30s')",
-          "x-scope": ["admin", "tenant"]
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
+        },
+        "exposeProviderKeys": {
+          "type": "boolean",
+          "description": "Publish the provider credentials to the plugins. A plugin that shows the configured key to the user needs it, but every browser that opens a document then receives the key as well.",
+          "default": false,
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
         },
         "proxy": {
           "type": "string",
           "description": "Proxy URL for AI API requests",
-          "x-scope": ["admin", "tenant"]
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
         },
         "allowedCorsOrigins": {
           "type": "array",
           "description": "Array of allowed CORS origins for AI API requests",
-          "x-scope": ["admin", "tenant"],
+          "x-scope": [
+            "admin",
+            "tenant"
+          ],
           "items": {
             "type": "string",
             "description": "Allowed origin URL"
@@ -69,7 +93,10 @@
           "type": "object",
           "description": "Available AI actions/features configuration",
           "additionalProperties": true,
-          "x-scope": ["admin", "tenant"]
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
         },
         "providers": {
           "type": "object",
@@ -93,18 +120,27 @@
             },
             "additionalProperties": true
           },
-          "x-scope": ["admin", "tenant"]
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
         },
         "customProviders": {
           "type": "object",
           "description": "Custom AI service providers configuration",
           "additionalProperties": true,
-          "x-scope": ["admin", "tenant"]
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
         },
         "models": {
           "type": "array",
           "description": "Active AI models configuration",
-          "x-scope": ["admin", "tenant"],
+          "x-scope": [
+            "admin",
+            "tenant"
+          ],
           "items": {
             "type": "object",
             "additionalProperties": true
@@ -123,20 +159,52 @@
             "expire": {
               "type": "object",
               "additionalProperties": false,
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "properties": {
-                "filesCron": {"$ref": "#/$defs/cron6", "x-scope": "admin"},
-                "documentsCron": {"$ref": "#/$defs/cron6", "x-scope": "admin"},
-                "files": {"type": "integer", "minimum": 0, "x-scope": "admin"},
-                "filesremovedatonce": {"type": "integer", "minimum": 0, "x-scope": "admin"},
-                "sessionidle": {"type": "string", "x-scope": ["admin", "tenant"]},
-                "sessionabsolute": {"type": "string", "x-scope": ["admin", "tenant"]}
+                "filesCron": {
+                  "$ref": "#/$defs/cron6",
+                  "x-scope": "admin"
+                },
+                "documentsCron": {
+                  "$ref": "#/$defs/cron6",
+                  "x-scope": "admin"
+                },
+                "files": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-scope": "admin"
+                },
+                "filesremovedatonce": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-scope": "admin"
+                },
+                "sessionidle": {
+                  "type": "string",
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ]
+                },
+                "sessionabsolute": {
+                  "type": "string",
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ]
+                }
               }
             },
             "request-filtering-agent": {
               "type": "object",
               "additionalProperties": false,
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "properties": {
                 "allowPrivateIPAddress": {
                   "type": "boolean",
@@ -151,15 +219,30 @@
             "autoAssembly": {
               "type": "object",
               "additionalProperties": false,
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "properties": {
-                "step": {"type": "string", "enum": ["1m", "5m", "10m", "15m", "30m"]}
+                "step": {
+                  "type": "string",
+                  "enum": [
+                    "1m",
+                    "5m",
+                    "10m",
+                    "15m",
+                    "30m"
+                  ]
+                }
               }
             },
             "ipfilter": {
               "type": "object",
               "additionalProperties": false,
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "properties": {
                 "rules": {
                   "type": "array",
@@ -167,7 +250,10 @@
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["address", "allowed"],
+                    "required": [
+                      "address",
+                      "allowed"
+                    ],
                     "properties": {
                       "address": {
                         "type": "string",
@@ -201,24 +287,32 @@
                 "type": {
                   "type": "string",
                   "description": "Database type (e.g., 'mysql', 'mariadb', 'mssql', 'postgres', 'dameng', 'oracle')",
-                  "examples": ["postgres"]
+                  "examples": [
+                    "postgres"
+                  ]
                 },
                 "dbHost": {
                   "type": "string",
                   "description": "Database host name or IP address",
-                  "examples": ["localhost"]
+                  "examples": [
+                    "localhost"
+                  ]
                 },
                 "dbPort": {
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 65535,
                   "description": "Database TCP port",
-                  "examples": [5432]
+                  "examples": [
+                    5432
+                  ]
                 },
                 "dbName": {
                   "type": "string",
                   "description": "Database name",
-                  "examples": ["onlyoffice"]
+                  "examples": [
+                    "onlyoffice"
+                  ]
                 }
               }
             }
@@ -234,7 +328,15 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "maxDownloadBytes": {"type": "integer", "minimum": 0, "maximum": 10485760000, "x-scope": ["admin", "tenant"]},
+            "maxDownloadBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10485760000,
+              "x-scope": [
+                "admin",
+                "tenant"
+              ]
+            },
             "signingKeyStorePath": {
               "type": "string",
               "description": "Legacy. Path to signing certificate file. Use signing.keyStorePath instead.",
@@ -255,10 +357,22 @@
                   "additionalProperties": false,
                   "description": "Signature metadata fields embedded in the PDF digital signature.",
                   "properties": {
-                    "reason": {"type": "string", "description": "Purpose of signing (e.g. Approved)."},
-                    "name": {"type": "string", "description": "Signer name."},
-                    "location": {"type": "string", "description": "Signing location."},
-                    "contactInfo": {"type": "string", "description": "Contact details (URL or email)."}
+                    "reason": {
+                      "type": "string",
+                      "description": "Purpose of signing (e.g. Approved)."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Signer name."
+                    },
+                    "location": {
+                      "type": "string",
+                      "description": "Signing location."
+                    },
+                    "contactInfo": {
+                      "type": "string",
+                      "description": "Contact details (URL or email)."
+                    }
                   }
                 },
                 "awsKms": {
@@ -266,10 +380,22 @@
                   "additionalProperties": false,
                   "description": "AWS KMS (or compatible) settings. Set keyId to enable.",
                   "properties": {
-                    "endpoint": {"type": "string", "description": "KMS endpoint URL. Allows alternative KMS-compatible services."},
-                    "keyId": {"type": "string", "description": "KMS key ID or ARN. If set, AWS KMS signing is active."},
-                    "accessKeyId": {"type": "string", "description": "AWS access key. Empty = default credential chain."},
-                    "secretAccessKey": {"type": "string", "description": "AWS secret access key."}
+                    "endpoint": {
+                      "type": "string",
+                      "description": "KMS endpoint URL. Allows alternative KMS-compatible services."
+                    },
+                    "keyId": {
+                      "type": "string",
+                      "description": "KMS key ID or ARN. If set, AWS KMS signing is active."
+                    },
+                    "accessKeyId": {
+                      "type": "string",
+                      "description": "AWS access key. Empty = default credential chain."
+                    },
+                    "secretAccessKey": {
+                      "type": "string",
+                      "description": "AWS secret access key."
+                    }
                   }
                 },
                 "csc": {
@@ -277,19 +403,58 @@
                   "additionalProperties": false,
                   "description": "CSC API v2 (ETSI TS 119 432) settings. Set baseUrl to enable.",
                   "properties": {
-                    "baseUrl": {"type": "string", "description": "CSC API base URL. If set, CSC signing is active."},
-                    "tokenUrl": {"type": "string", "description": "OAuth2 token endpoint."},
-                    "clientId": {"type": "string", "description": "OAuth2 client ID."},
-                    "clientSecret": {"type": "string", "description": "OAuth2 client secret."},
-                    "grantType": {"type": "string", "description": "Optional. OAuth2 grant type: '' (auto-detect), 'password', or 'client_credentials'. Empty selects based on presence of username/password."},
-                    "clientAuth": {"type": "string", "description": "Optional. How client authenticates to token endpoint: '' (body), 'basic', 'body', or 'both'."},
-                    "tokenBodyFormat": {"type": "string", "description": "Optional. Token request body format: 'form' (default, RFC 6749) or 'json'."},
-                    "username": {"type": "string", "description": "Optional. Username for password grant type."},
-                    "password": {"type": "string", "description": "Optional. Password for password grant type."},
-                    "credentialId": {"type": "string", "description": "Optional. Signing credential ID. Auto-discovered via credentials/list when empty."},
-                    "clientData": {"type": "string", "description": "Optional. Provider-specific clientData for credentials/list (e.g. eSeal credential type)."},
-                    "scope": {"type": "string", "description": "Optional. OAuth2 scope (e.g. 'service')."},
-                    "audience": {"type": "string", "description": "Optional. OAuth2 audience parameter."}
+                    "baseUrl": {
+                      "type": "string",
+                      "description": "CSC API base URL. If set, CSC signing is active."
+                    },
+                    "tokenUrl": {
+                      "type": "string",
+                      "description": "OAuth2 token endpoint."
+                    },
+                    "clientId": {
+                      "type": "string",
+                      "description": "OAuth2 client ID."
+                    },
+                    "clientSecret": {
+                      "type": "string",
+                      "description": "OAuth2 client secret."
+                    },
+                    "grantType": {
+                      "type": "string",
+                      "description": "Optional. OAuth2 grant type: '' (auto-detect), 'password', or 'client_credentials'. Empty selects based on presence of username/password."
+                    },
+                    "clientAuth": {
+                      "type": "string",
+                      "description": "Optional. How client authenticates to token endpoint: '' (body), 'basic', 'body', or 'both'."
+                    },
+                    "tokenBodyFormat": {
+                      "type": "string",
+                      "description": "Optional. Token request body format: 'form' (default, RFC 6749) or 'json'."
+                    },
+                    "username": {
+                      "type": "string",
+                      "description": "Optional. Username for password grant type."
+                    },
+                    "password": {
+                      "type": "string",
+                      "description": "Optional. Password for password grant type."
+                    },
+                    "credentialId": {
+                      "type": "string",
+                      "description": "Optional. Signing credential ID. Auto-discovered via credentials/list when empty."
+                    },
+                    "clientData": {
+                      "type": "string",
+                      "description": "Optional. Provider-specific clientData for credentials/list (e.g. eSeal credential type)."
+                    },
+                    "scope": {
+                      "type": "string",
+                      "description": "Optional. OAuth2 scope (e.g. 'service')."
+                    },
+                    "audience": {
+                      "type": "string",
+                      "description": "Optional. OAuth2 audience parameter."
+                    }
                   }
                 }
               }
@@ -313,11 +478,16 @@
             },
             "inputLimits": {
               "type": "array",
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["type"],
+                "required": [
+                  "type"
+                ],
                 "properties": {
                   "type": {
                     "type": "string",
@@ -347,21 +517,39 @@
     "wopi": {
       "type": "object",
       "additionalProperties": false,
-      "x-scope": ["admin", "tenant"],
+      "x-scope": [
+        "admin",
+        "tenant"
+      ],
       "properties": {
-        "enable": {"type": "boolean"},
+        "enable": {
+          "type": "boolean"
+        },
         "wopiZone": {
           "type": "string",
-          "enum": ["external-https", "external-http", "internal-https", "internal-http"],
+          "enum": [
+            "external-https",
+            "external-http",
+            "internal-https",
+            "internal-http"
+          ],
           "description": "Specifies the discovery zone advertised by the document server. For SharePoint integrations, this value should match the zone configured with Set-SPWOPIZone.",
-          "x-scope": ["admin", "tenant"]
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
         },
         "sendAuthorizationHeader": {
           "type": "boolean",
           "description": "Adds the Authorization: Bearer <token> header to WOPI requests. Optional by specification, but may be needed for older SharePoint integrations.",
-          "x-scope": ["admin", "tenant"]
+          "x-scope": [
+            "admin",
+            "tenant"
+          ]
         },
-        "publicKey": {"type": "string"},
+        "publicKey": {
+          "type": "string"
+        },
         "refreshLockInterval": {
           "type": "string",
           "pattern": "^(\\d+[smhd]|\\d+\\s*(second|minute|hour|day)s?)$",
@@ -372,20 +560,33 @@
     "email": {
       "type": "object",
       "additionalProperties": false,
-      "x-scope": ["admin", "tenant"],
+      "x-scope": [
+        "admin",
+        "tenant"
+      ],
       "properties": {
         "smtpServerConfiguration": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "host": {"type": "string"},
-            "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+            "host": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
             "auth": {
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "user": {"type": "string"},
-                "pass": {"type": "string"}
+                "user": {
+                  "type": "string"
+                },
+                "pass": {
+                  "type": "string"
+                }
               }
             }
           }
@@ -394,8 +595,14 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "from": {"type": "string", "format": "email"},
-            "to": {"type": "string", "format": "email"}
+            "from": {
+              "type": "string",
+              "format": "email"
+            },
+            "to": {
+              "type": "string",
+              "format": "email"
+            }
           }
         }
       }
@@ -419,7 +626,16 @@
                   "properties": {
                     "level": {
                       "type": "string",
-                      "enum": ["ALL", "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL", "OFF"],
+                      "enum": [
+                        "ALL",
+                        "TRACE",
+                        "DEBUG",
+                        "INFO",
+                        "WARN",
+                        "ERROR",
+                        "FATAL",
+                        "OFF"
+                      ],
                       "description": "Logging level for the application"
                     }
                   }
@@ -433,29 +649,50 @@
     "notification": {
       "type": "object",
       "additionalProperties": false,
-      "x-scope": ["admin", "tenant"],
+      "x-scope": [
+        "admin",
+        "tenant"
+      ],
       "properties": {
         "rules": {
           "type": "object",
           "additionalProperties": false,
-          "x-scope": ["admin", "tenant"],
+          "x-scope": [
+            "admin",
+            "tenant"
+          ],
           "properties": {
             "licenseExpirationWarning": {
               "type": "object",
               "additionalProperties": false,
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "properties": {
-                "enable": {"type": "boolean", "x-scope": ["admin", "tenant"]},
+                "enable": {
+                  "type": "boolean",
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ]
+                },
                 "policies": {
                   "type": "object",
                   "additionalProperties": false,
-                  "x-scope": ["admin", "tenant"],
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ],
                   "properties": {
                     "repeatInterval": {
                       "type": "string",
                       "pattern": "^(\\d+[smhd]|\\d+\\s*(second|minute|hour|day)s?)$",
                       "description": "Repeat interval in time format (e.g., '1d', '1h', '30m')",
-                      "x-scope": ["admin", "tenant"]
+                      "x-scope": [
+                        "admin",
+                        "tenant"
+                      ]
                     }
                   }
                 }
@@ -464,19 +701,34 @@
             "licenseExpirationError": {
               "type": "object",
               "additionalProperties": false,
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "properties": {
-                "enable": {"type": "boolean", "x-scope": ["admin", "tenant"]},
+                "enable": {
+                  "type": "boolean",
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ]
+                },
                 "policies": {
                   "type": "object",
                   "additionalProperties": false,
-                  "x-scope": ["admin", "tenant"],
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ],
                   "properties": {
                     "repeatInterval": {
                       "type": "string",
                       "pattern": "^(\\d+[smhd]|\\d+\\s*(second|minute|hour|day)s?)$",
                       "description": "Repeat interval in time format (e.g., '1d', '1h', '30m')",
-                      "x-scope": ["admin", "tenant"]
+                      "x-scope": [
+                        "admin",
+                        "tenant"
+                      ]
                     }
                   }
                 }
@@ -485,19 +737,34 @@
             "licenseLimitEdit": {
               "type": "object",
               "additionalProperties": false,
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "properties": {
-                "enable": {"type": "boolean", "x-scope": ["admin", "tenant"]},
+                "enable": {
+                  "type": "boolean",
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ]
+                },
                 "policies": {
                   "type": "object",
                   "additionalProperties": false,
-                  "x-scope": ["admin", "tenant"],
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ],
                   "properties": {
                     "repeatInterval": {
                       "type": "string",
                       "pattern": "^(\\d+[smhd]|\\d+\\s*(second|minute|hour|day)s?)$",
                       "description": "Repeat interval in time format (e.g., '1d', '1h', '30m')",
-                      "x-scope": ["admin", "tenant"]
+                      "x-scope": [
+                        "admin",
+                        "tenant"
+                      ]
                     }
                   }
                 }
@@ -506,19 +773,34 @@
             "licenseLimitLiveViewer": {
               "type": "object",
               "additionalProperties": false,
-              "x-scope": ["admin", "tenant"],
+              "x-scope": [
+                "admin",
+                "tenant"
+              ],
               "properties": {
-                "enable": {"type": "boolean", "x-scope": ["admin", "tenant"]},
+                "enable": {
+                  "type": "boolean",
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ]
+                },
                 "policies": {
                   "type": "object",
                   "additionalProperties": false,
-                  "x-scope": ["admin", "tenant"],
+                  "x-scope": [
+                    "admin",
+                    "tenant"
+                  ],
                   "properties": {
                     "repeatInterval": {
                       "type": "string",
                       "pattern": "^(\\d+[smhd]|\\d+\\s*(second|minute|hour|day)s?)$",
                       "description": "Repeat interval in time format (e.g., '1d', '1h', '30m')",
-                      "x-scope": ["admin", "tenant"]
+                      "x-scope": [
+                        "admin",
+                        "tenant"
+                      ]
                     }
                   }
                 }
@@ -531,37 +813,58 @@
     "adminPanel": {
       "type": "object",
       "additionalProperties": false,
-      "x-scope": ["admin", "tenant"],
+      "x-scope": [
+        "admin",
+        "tenant"
+      ],
       "properties": {
         "passwordValidation": {
           "type": "object",
-          "x-scope": ["admin", "tenant"],
+          "x-scope": [
+            "admin",
+            "tenant"
+          ],
           "description": "Password validation requirements using custom format types",
           "properties": {
             "minLength": {
               "$ref": "#/$defs/passlength",
               "description": "be at least 8 characters long",
-              "x-scope": ["admin", "tenant"]
+              "x-scope": [
+                "admin",
+                "tenant"
+              ]
             },
             "hasDigit": {
               "$ref": "#/$defs/passdigit",
               "description": "contain at least one digit",
-              "x-scope": ["admin", "tenant"]
+              "x-scope": [
+                "admin",
+                "tenant"
+              ]
             },
             "hasUppercase": {
               "$ref": "#/$defs/passupper",
               "description": "contain at least one uppercase letter",
-              "x-scope": ["admin", "tenant"]
+              "x-scope": [
+                "admin",
+                "tenant"
+              ]
             },
             "hasSpecialChar": {
               "$ref": "#/$defs/passspecial",
               "description": "contain at least one special character",
-              "x-scope": ["admin", "tenant"]
+              "x-scope": [
+                "admin",
+                "tenant"
+              ]
             },
             "allowedCharactersOnly": {
               "$ref": "#/$defs/passallowedchars",
               "description": "contain only uppercase letters (A-Z), lowercase letters (a-z), digits (0-9), and special characters (e.g., ! @ # $ % & *)",
-              "x-scope": ["admin", "tenant"]
+              "x-scope": [
+                "admin",
+                "tenant"
+              ]
             }
           }
         }

@@ -270,6 +270,9 @@
 					url: entry.url,
 					custom: false,
 					allowUserKey: entry.allowUserKey === true,
+					// The server publishes the credential only when the
+					// administrator asked for it (aiSettings.exposeProviderKeys).
+					serverKey: entry.key || "",
 					versionHeader: true
 				});
 			}
@@ -353,7 +356,24 @@
 		return null;
 	}
 
+	/**
+	 * The key of the selected provider: the one the user typed wins, otherwise
+	 * the one the server published (aiSettings.exposeProviderKeys).
+	 */
 	function currentKey() {
+		if (!state.provider) {
+			return "";
+		}
+		var store = loadProviders();
+		var item = store[state.provider.id];
+		if (item && item.key) {
+			return String(item.key);
+		}
+		return state.provider.serverKey || "";
+	}
+
+	/** The key the user typed himself - only that one is sent along. */
+	function userKey() {
 		if (!state.provider) {
 			return "";
 		}
@@ -481,6 +501,7 @@
 	function renderKeyField() {
 		var provider = state.provider;
 		var key = currentKey();
+		var own = userKey();
 		el.key.value = key;
 		el.key.setAttribute("placeholder", provider && provider.custom
 			? tr("API key")
@@ -494,12 +515,19 @@
 			return;
 		}
 		el.keySave.disabled = false;
-		el.keyClear.disabled = !key;
-		el.keyHint.textContent = provider.custom
-			? tr("The key is stored in this browser only and the request goes straight to the vendor.")
-			: (key
-				? tr("Your own key is used for this provider.")
-				: tr("The key configured on the server is used."));
+		el.keyClear.disabled = !own;
+
+		if (provider.custom) {
+			el.keyHint.textContent = own
+				? tr("The key is stored in this browser only and the request goes straight to the vendor.")
+				: tr("This provider needs an API key.");
+		} else if (own) {
+			el.keyHint.textContent = tr("Your own key is used for this provider.");
+		} else if (provider.serverKey) {
+			el.keyHint.textContent = tr("The key configured on the server is used. Save to replace it.");
+		} else {
+			el.keyHint.textContent = tr("The key configured on the server is used.");
+		}
 
 		// The version header is only in the way of the cross origin check of
 		// some vendors, and it only matters for a direct request.
@@ -921,7 +949,9 @@
 	function buildRequest() {
 		var provider = state.provider;
 		var body = buildRequestBody();
-		var key = currentKey();
+		// Only a key the user typed is sent along. The key of the server is
+		// already known there and does not have to travel with the request.
+		var key = userKey();
 		var target = buildTargetUrl(provider.url);
 
 		if (provider.custom) {

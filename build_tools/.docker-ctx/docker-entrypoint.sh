@@ -76,6 +76,16 @@ if [ -f "$AI_LOCAL" ]; then
     fi
 fi
 
+# 插件目录的 gzip 旁路文件：nginx 的 gzip_static 优先发 .gz，源文件更新后旧的
+# .gz 会遮蔽新文件（症状：改了插件，浏览器拿到的还是旧版本）。每次启动重新生成，
+# 保证两者一致。docker cp 热替换插件后也需要重启容器（或手动删掉 .gz）。
+if [ -d "$DS_DOC_ROOT/sdkjs-plugins" ]; then
+    find "$DS_DOC_ROOT/sdkjs-plugins" -type f \
+        \( -name '*.js' -o -name '*.json' -o -name '*.html' -o -name '*.css' \) \
+        -exec gzip -kf9 {} \; 2>/dev/null || true
+    echo "[entrypoint] plugin gzip sidecars refreshed"
+fi
+
 # forcesave → 主文件同步守护（详见 /usr/local/bin/forcesave-main-sync.sh 头注释）。
 # 点 Save(forcesave/status 6) 时 example 只写 <file>-history/<file> 崩溃副本，
 # 主文件要等 status 2（最后一人关闭且仍有未保存改动）才更新。守护把副本回写主文件。
