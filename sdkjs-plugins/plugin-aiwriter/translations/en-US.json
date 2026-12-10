@@ -69,5 +69,16 @@
     "This provider needs an API key.": "This provider needs an API key.",
     "The browser storage is not available, the settings cannot be saved.": "The browser storage is not available, the settings cannot be saved.",
     "Send the anthropic-version header": "Send the anthropic-version header",
-    "The key configured on the server is used. Save to replace it.": "The key configured on the server is used. Save to replace it."
+    "The key configured on the server is used. Save to replace it.": "The key configured on the server is used. Save to replace it.",
+    "Idle": "Idle",
+    "Preparing": "Preparing",
+    "Waiting for the model": "Waiting for the model",
+    "Thinking": "Thinking",
+    "Generating": "Generating",
+    "Finishing": "Finishing",
+    "Done": "Done",
+    "Failed": "Failed",
+    "Stopped": "Stopped",
+    "characters": "chars",
+    "Running...": "Running..."
 }

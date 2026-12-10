@@ -43,7 +43,7 @@
 
 	var API_VERSION = "2026-10-21";
 	var FALLBACK_BETA = "server-side-fallback-2026-07-01";
-	var DEFAULT_MAX_TOKENS = 8192;
+	var DEFAULT_MAX_TOKENS = 16384;
 	var DEFAULT_EFFORT = "medium";
 	var DEFAULT_MODEL_ID = "claude-opus-5-5";
 
@@ -119,6 +119,14 @@
 		targetLang: LANGUAGES[0],
 		selectionType: "none",
 		canReplaceSelection: true,
+		run: {
+			state: "idle",
+			stage: "",
+			startedAt: 0,
+			duration: 0,
+			timer: null,
+			chars: 0
+		},
 		output: "",
 		errorMessage: "",
 		inputTokens: undefined,
@@ -152,6 +160,66 @@
 		}
 		el.status.textContent = text || "";
 		el.status.className = "aiw-status" + (kind ? " " + kind : "");
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * run state                                                          *
+	 * ------------------------------------------------------------------ */
+
+	function formatElapsed(ms) {
+		var seconds = Math.floor(ms / 100) / 10;
+		if (seconds < 60) {
+			return seconds.toFixed(1) + "s";
+		}
+		var minutes = Math.floor(seconds / 60);
+		return minutes + "m" + " " + Math.floor(seconds - minutes * 60) + "s";
+	}
+
+	function updateRunMetrics() {
+		if (!el.metrics) {
+			return;
+		}
+		var parts = [];
+		if (state.run.state === "running") {
+			parts.push(formatElapsed(Date.now() - state.run.startedAt));
+		} else if (state.run.duration) {
+			parts.push(formatElapsed(state.run.duration));
+		}
+		if (state.run.chars) {
+			parts.push(state.run.chars + " " + tr("characters"));
+		}
+		if (state.outputTokens !== undefined) {
+			parts.push("out " + state.outputTokens);
+		}
+		el.metrics.textContent = parts.join(" · ");
+	}
+
+	/**
+	 * The state of the run: idle, running, done, error or stopped. The stage
+	 * says what the request is doing right now - without it a model that
+	 * thinks for a while looks like the plugin hung.
+	 */
+	function setRunState(nextState, stage) {
+		state.run.state = nextState;
+		if (stage !== undefined) {
+			state.run.stage = stage;
+		}
+		if (el.run) {
+			el.run.setAttribute("data-state", nextState);
+			el.stage.textContent = state.run.stage;
+			el.progress.className = "aiw-progress" + (nextState === "running" ? " active" : "");
+		}
+		if (nextState === "running") {
+			if (!state.run.timer) {
+				state.run.startedAt = Date.now();
+				state.run.timer = window.setInterval(updateRunMetrics, 200);
+			}
+		} else if (state.run.timer) {
+			window.clearInterval(state.run.timer);
+			state.run.timer = null;
+			state.run.duration = Date.now() - state.run.startedAt;
+		}
+		updateRunMetrics();
 	}
 
 	function isClaude5(id) {
@@ -316,9 +384,26 @@
 			if (owner && provider && owner !== provider.id) {
 				continue;
 			}
-			out.push({ id: id, name: (typeof item === "object" && item.name) ? item.name : id });
+			out.push({
+				id: id,
+				name: (typeof item === "object" && item.name) ? item.name : id,
+				thinking: (typeof item === "object") ? item.thinking : undefined,
+				fallbacks: (typeof item === "object") ? item.fallbacks : undefined,
+				effort: (typeof item === "object") ? item.effort : undefined
+			});
 		}
 		return out;
+	}
+
+	/** The configuration of the model that is currently selected. */
+	function currentModelConfig() {
+		var list = modelsFor(state.provider);
+		for (var i = 0; i < list.length; i++) {
+			if (list[i].id === state.modelId) {
+				return list[i];
+			}
+		}
+		return null;
 	}
 
 	function defaultModelFor(provider) {
@@ -635,6 +720,10 @@
 		el.cpList = $("aiw-cp-list");
 		el.input = $("aiw-input");
 		el.output = $("aiw-output");
+		el.run = $("aiw-run");
+		el.stage = $("aiw-stage");
+		el.metrics = $("aiw-metrics");
+		el.progress = $("aiw-progress");
 		el.actions = $("aiw-actions");
 		el.lang = $("aiw-lang");
 		el.instruction = $("aiw-instruction");
@@ -919,9 +1008,18 @@
 			stream: true
 		};
 
-		var thinking = supportsAdaptiveThinking(modelId);
-		var fallbacks = isClaude5(modelId);
-		var effort = isClaude5(modelId) ? DEFAULT_EFFORT : "";
+		// A model entry may override what is sent; otherwise it follows the
+		// model family (the Chinese vendors take the same parameters).
+		var model = currentModelConfig();
+		var thinking = (model && model.thinking !== undefined)
+			? !!model.thinking
+			: supportsAdaptiveThinking(modelId);
+		var fallbacks = (model && model.fallbacks !== undefined)
+			? !!model.fallbacks
+			: isClaude5(modelId);
+		var effort = (model && model.effort)
+			? model.effort
+			: (isClaude5(modelId) ? DEFAULT_EFFORT : "");
 
 		if (thinking) {
 			body.thinking = { type: "adaptive" };
@@ -1026,10 +1124,14 @@
 		state.inputTokens = undefined;
 		state.outputTokens = undefined;
 		state.errorMessage = "";
+		state.run.chars = 0;
+		state.run.duration = 0;
 		el.output.value = "";
+		el.output.placeholder = tr("Waiting for the model");
 		el.tokeninfo.textContent = "";
 		setBusy(true);
-		setStatus(tr("Generating..."), "busy");
+		setRunState("running", tr("Preparing"));
+		setStatus("");
 
 		state.controller = window.AbortController ? new window.AbortController() : null;
 
@@ -1049,6 +1151,7 @@
 					throw new Error(describeHttpError(response.status, text));
 				});
 			}
+			setRunState("running", tr("Waiting for the model"));
 			var contentType = response.headers.get("content-type") || "";
 			if (contentType.indexOf("text/event-stream") !== -1) {
 				return readEventStream(response);
@@ -1076,20 +1179,27 @@
 		}).then(function () {
 			setBusy(false);
 			state.controller = null;
+			el.output.placeholder = "";
 			if (state.errorMessage) {
+				setRunState("error", tr("Failed"));
 				setStatus(state.errorMessage, "error");
 			} else if (!state.output) {
+				setRunState("done", tr("Done"));
 				setStatus(tr("The model returned an empty answer."));
 			} else {
+				setRunState("done", tr("Done"));
 				setStatus(tr("Done."));
 			}
 		}).catch(function (error) {
 			setBusy(false);
 			state.controller = null;
+			el.output.placeholder = "";
 			if (error && error.name === "AbortError") {
+				setRunState("stopped", tr("Stopped"));
 				setStatus(tr("Stopped."));
 				return;
 			}
+			setRunState("error", tr("Failed"));
 			setStatus((error && error.message) ? error.message : String(error), "error");
 		});
 	}
@@ -1187,14 +1297,20 @@
 						state.inputTokens = startUsage.input_tokens;
 					}
 					renderUsage();
+					setRunState("running", tr("Generating"));
 					break;
 				case "content_block_start":
 					blockTypes[payload.index] = (payload.content_block || {}).type;
+					setRunState("running", blockTypes[payload.index] === "thinking"
+						? tr("Thinking")
+						: tr("Generating"));
 					break;
 				case "content_block_delta":
 					var delta = payload.delta || {};
 					if (delta.type === "text_delta" && blockTypes[payload.index] !== "thinking") {
 						appendText(delta.text || "");
+						state.run.chars += (delta.text || "").length;
+						updateRunMetrics();
 					}
 					break;
 				case "message_delta":
@@ -1202,6 +1318,7 @@
 						state.errorMessage = tr("The model declined this request. Try to rephrase it.");
 						setStatus(state.errorMessage, "error");
 					}
+					setRunState("running", tr("Finishing"));
 					// Some providers report the input tokens only in the final
 					// message_delta, others only in message_start — take both.
 					if (payload.usage) {
@@ -1271,6 +1388,7 @@
 		state.busy = busy;
 		el.generate.disabled = busy;
 		el.stop.disabled = !busy;
+		el.generate.textContent = busy ? tr("Running...") : tr("Generate");
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -1282,6 +1400,7 @@
 			cacheElements();
 			bindEvents();
 			state.uiReady = true;
+			setRunState("idle", tr("Idle"));
 		}
 
 		var info = window.Asc.plugin && window.Asc.plugin.info;
@@ -1289,6 +1408,7 @@
 
 		readSettings();
 		applyStaticLabels();
+		setBusy(state.busy);
 		refreshProviders();
 		renderLanguages();
 		renderActions();

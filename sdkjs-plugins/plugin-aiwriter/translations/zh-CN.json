@@ -69,5 +69,16 @@
     "This provider needs an API key.": "该服务商需要填写 API Key。",
     "The browser storage is not available, the settings cannot be saved.": "浏览器存储不可用，设置无法保存。",
     "Send the anthropic-version header": "发送 anthropic-version 请求头",
-    "The key configured on the server is used. Save to replace it.": "当前使用服务端配置的 Key。保存即可替换。"
+    "The key configured on the server is used. Save to replace it.": "当前使用服务端配置的 Key。保存即可替换。",
+    "Idle": "空闲",
+    "Preparing": "准备中",
+    "Waiting for the model": "等待模型响应",
+    "Thinking": "模型思考中",
+    "Generating": "生成中",
+    "Finishing": "收尾中",
+    "Done": "已完成",
+    "Failed": "失败",
+    "Stopped": "已停止",
+    "characters": "字",
+    "Running...": "生成中…"
 }

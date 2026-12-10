@@ -286,6 +286,112 @@
     white-space: nowrap;
 }
 
+/* --------------------------------------------------------- run status */
+
+.aiw-run {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--aiw-fg-muted);
+    padding: 4px 6px;
+    border: 1px solid var(--aiw-border);
+    border-radius: 3px;
+    background-color: var(--aiw-bg-output);
+}
+
+.aiw-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: 0 0 9px;
+    background-color: var(--aiw-fg-muted);
+    opacity: .55;
+}
+
+.aiw-run[data-state="running"] {
+    color: var(--aiw-accent);
+    border-color: var(--aiw-accent);
+}
+
+.aiw-run[data-state="running"] .aiw-dot {
+    background-color: var(--aiw-accent);
+    opacity: 1;
+    animation: aiw-pulse 1.1s ease-in-out infinite;
+}
+
+.aiw-run[data-state="done"] {
+    color: var(--aiw-ok);
+    border-color: var(--aiw-ok);
+}
+
+.aiw-run[data-state="done"] .aiw-dot {
+    background-color: var(--aiw-ok);
+    opacity: 1;
+}
+
+.aiw-run[data-state="error"] {
+    color: var(--aiw-danger);
+    border-color: var(--aiw-danger);
+}
+
+.aiw-run[data-state="error"] .aiw-dot {
+    background-color: var(--aiw-danger);
+    opacity: 1;
+}
+
+.aiw-run[data-state="stopped"] {
+    color: var(--aiw-warn);
+    border-color: var(--aiw-warn);
+}
+
+.aiw-run[data-state="stopped"] .aiw-dot {
+    background-color: var(--aiw-warn);
+    opacity: 1;
+}
+
+@keyframes aiw-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(.65); opacity: .45; }
+}
+
+.aiw-stage {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.aiw-metrics {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aiw-progress {
+    height: 3px;
+    border-radius: 2px;
+    background-color: var(--aiw-border);
+    overflow: hidden;
+    display: none;
+}
+
+.aiw-progress.active {
+    display: block;
+}
+
+.aiw-progress-bar {
+    width: 30%;
+    height: 100%;
+    background-color: var(--aiw-accent);
+    animation: aiw-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes aiw-slide {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(400%); }
+}
+
 /* --------------------------------------------------------------- status */
 
 .aiw-status {
