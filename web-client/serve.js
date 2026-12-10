@@ -118,6 +118,11 @@ function serveLinkHref(req, res, u) {
     let data = null;
     if (target) {
       data = MOCK_TARGETS[target] || null;
+      if (!data && MOCK_LINKS[target]) {
+        // The host decides what the value is: a saved leaf ID resolves like a
+        // display path, the editor does not have to know its shape.
+        data = { href: MOCK_LINKS[target], leafId: target };
+      }
     } else {
       const href = MOCK_LINKS[leafId];
       if (href) data = { href: href, leafId: leafId };

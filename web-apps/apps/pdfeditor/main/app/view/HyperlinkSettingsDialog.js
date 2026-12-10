@@ -104,6 +104,9 @@ define([], function () { 'use strict';
             // Set when the dialog was opened on an existing eCTD file link whose
             // value the engine could not expose (saved /GoToR, /Launch).
             this._ectdOpenedLink = null;
+            // The raw internal target the host was asked about. It is not a URL
+            // and must not be completed with a scheme.
+            this._ectdRawTarget = null;
 
             Common.UI.Window.prototype.initialize.call(this, _options);
         },
@@ -154,10 +157,12 @@ define([], function () { 'use strict';
                     // ("./m2/2.3-quality-overall-summary.pdf", "../m1/1.2-cover-letter/cover.pdf").
                     if (me.isRelativeFilePath(trimmed) || me._ectdIsRelPath(trimmed))
                         return true;
-                    // A saved leaf-ID link keeps its internal ID when the host cannot
+                    // A saved internal link keeps its ID when the host cannot
                     // resolve it (or the user confirms before the response arrives).
                     var opened = me._ectdOpenedLink;
                     if (opened && opened.leafId && trimmed === opened.leafId)
+                        return true;
+                    if (me._ectdRawTarget && trimmed === me._ectdRawTarget)
                         return true;
                     return me.txtNotUrl;
                 }
@@ -287,9 +292,17 @@ define([], function () { 'use strict';
                 def_display = tip;
             } else {
                 var url = me.inputUrl.getValue().trim();
+                // A path and the internal target we asked the host about are no
+                // URLs: they must never get a scheme. Everything else that
+                // looks like a bare value is completed as before.
+                var looksInternal = me.isRelativeFilePath(url) || me._ectdIsRelPath(url) ||
+                    me._ectdIsLegacyPath(url);
+                var isRawEctdTarget = !!(me._ectdRawTarget && url === me._ectdRawTarget);
+                // The href the host answered with is the target itself, not a URL.
+                var isOpenedHref = !!(me._ectdOpenedLink && me._ectdOpenedLink.href &&
+                    me._normalizePickedHref(me._ectdOpenedLink.href) === url);
                 if (me.urlType!==AscCommon.c_oAscUrlType.Unsafe && ! /(((^https?)|(^ftp)):\/\/)|(^mailto:)/i.test(url)
-                        && !me.isRelativeFilePath(url) && !me._ectdIsRelPath(url)
-                        && !me._ectdIsLeafId(url) )
+                        && !looksInternal && !isRawEctdTarget && !isOpenedHref )
                     url = ( (me.urlType==AscCommon.c_oAscUrlType.Email) ? 'mailto:' : 'http://' ) + url;
                 url = url.replace(new RegExp("%20",'g')," ");
                 props.put_Value( url );
@@ -634,14 +647,13 @@ define([], function () { 'use strict';
         // The native reader drops /GoToR and /Launch actions, so reopening a saved
         // link leaves props.get_Value() empty. DocumentHolderExt passes the raw
         // {file, dest}; the file is a leaf ID (saved by the host), a published
-        // relative path, or a legacy backslash path. Only leaf IDs are resolved.
-        _ectdLeafIdRe: /^l-[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i,
+        // relative path, or a legacy backslash path.
+        //
+        // The shape of an ID is not ours to judge - the host looks the value up
+        // in its database and answers with the leaf ID it found. Only the shape
+        // of a *path* is recognized here.
         _ectdRelPathRe: /^(?:\.\.?\/|\/?@\d+\/)/,
         _ectdLegacyPathRe: /^(?:\.\.?\\|\/?@\d+\\)/,
-
-        _ectdIsLeafId: function(value) {
-            return typeof value === 'string' && this._ectdLeafIdRe.test(value);
-        },
 
         _ectdIsRelPath: function(value) {
             return typeof value === 'string' && this._ectdRelPathRe.test(value);
@@ -678,55 +690,79 @@ define([], function () { 'use strict';
             var target = value.trim();
             var dest = (ectdRaw && ectdRaw.dest) || null;
 
-            if (me._ectdIsLeafId(target)) {
-                // A leaf ID is internal: surface it only when the host can turn it
-                // into the published path. Without resolveUrl keep the old dialog.
+            // A value that is not an absolute link may be an internal eCTD
+            // target: a leaf ID the host saved or a published path. The host
+            // decides which one it is - the shape of an ID is not ours to judge.
+            var isAbsoluteLink = /^(https?|ftp|mailto):/i.test(target);
+            if (!isAbsoluteLink && !me._ectdIsRelPath(target) && !me._ectdIsLegacyPath(target)) {
                 var dh = me._ectdGetController();
-                if (!dh || !dh._ectdResolveTarget || !dh._ectdGetResolveUrl ||
-                    !dh._ectdGetResolveUrl())
+                if (dh && dh._ectdResolveTarget) {
+                    // Remember the raw target: it is not a URL and must never be
+                    // completed with a scheme.
+                    me._ectdRawTarget = target;
+                    // Show the raw value while the host is asked; it is
+                    // replaced by the published path when the answer arrives.
+                    var fillNow = value !== props.get_Value() ||
+                        me.inputUrl.getValue().trim() !== target;
+                    if (fillNow) {
+                        me.btnExternal.toggle(true);
+                        me.ShowHideElem(c_oHyperlinkType.WebLink, target);
+                        me.inputUrl.setValue(target);
+                        me.btnOk.setDisabled(false);
+                    }
+                    dh._ectdResolveTarget({kind: 'target', key: 't:' + target, value: target})
+                        .then(function(entry) {
+                            // Do not overwrite a value the user already edited.
+                            if (!entry || !entry.leafId)
+                                return;
+                            if (!me.inputUrl || me.inputUrl.getValue().trim() !== target)
+                                return;
+                            me.inputUrl.setValue(entry.href);
+                            me.btnOk.setDisabled(entry.href.trim() === '');
+                            me._ectdSelectedHref = entry.href;
+                            me._ectdSelectedDest = dest;
+                            // The leaf ID comes from the host: it is the id the
+                            // host expects, not the raw value of the PDF.
+                            me._ectdOpenedLink = {leafId: entry.leafId, href: entry.href,
+                                                 shown: entry.href, raw: target};
+                        })
+                        .catch(function() {
+                            // The host does not know this target: keep it as a
+                            // plain file link.
+                            me._ectdShowRawTarget(target, dest, fromRaw,
+                                                 value !== props.get_Value());
+                        });
                     return;
-
-                me.btnExternal.toggle(true);
-                me.ShowHideElem(c_oHyperlinkType.WebLink, target);
-                me.inputUrl.setValue(target);
-                me.btnOk.setDisabled(false);
-                me._ectdSelectedHref = target;
-                me._ectdSelectedDest = dest;
-                me._ectdOpenedLink = {leafId: target, href: null, shown: target};
-
-                dh._ectdResolveTarget({kind: 'leaf', key: target, value: target})
-                    .then(function(entry) {
-                        // Do not overwrite a value the user already edited.
-                        if (!me.inputUrl || me.inputUrl.getValue().trim() !== target)
-                            return;
-                        me.inputUrl.setValue(entry.href);
-                        me.btnOk.setDisabled(entry.href.trim() === '');
-                        me._ectdSelectedHref = entry.href;
-                        me._ectdOpenedLink.href = entry.href;
-                        me._ectdOpenedLink.shown = entry.href;
-                    })
-                    .catch(function() {
-                        // Host unavailable: keep the leaf ID visible. Confirming
-                        // without edits still keeps the original action.
-                    });
-                return;
+                }
+                // Without a host there is nobody to ask: fall through to the
+                // raw handling below.
             }
 
             // props.get_Value() is already displayed by parseUrl(); only values
             // recovered from the raw action / tooltip need to be filled in here.
             if (value !== props.get_Value() &&
                 (me._ectdIsRelPath(target) || me._ectdIsLegacyPath(target))) {
+                me._ectdShowRawTarget(target, dest, fromRaw, true);
+            }
+        },
+
+        // Show an eCTD target that the host did not resolve as it is: a plain
+        // file link. `fill` tells whether the value still has to be put into
+        // the field (it is already displayed otherwise).
+        _ectdShowRawTarget: function(target, dest, fromRaw, fill) {
+            var me = this;
+            if (fill) {
                 me.btnExternal.toggle(true);
                 me.ShowHideElem(c_oHyperlinkType.WebLink, target);
                 me.inputUrl.setValue(target);
                 me.btnOk.setDisabled(target === '');
-                if (fromRaw) {
-                    // Same contract as the picker: /D survives only while the
-                    // field still holds this path.
-                    me._ectdSelectedHref = target;
-                    me._ectdSelectedDest = dest;
-                    me._ectdOpenedLink = {leafId: null, href: null, shown: target};
-                }
+            }
+            if (fromRaw) {
+                // Same contract as the picker: /D survives only while the
+                // field still holds this path.
+                me._ectdSelectedHref = target;
+                me._ectdSelectedDest = dest;
+                me._ectdOpenedLink = {leafId: null, href: null, shown: target, raw: target};
             }
         },
 

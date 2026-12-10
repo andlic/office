@@ -1299,11 +1299,19 @@ define([], function () {
         //  <customization.ectd.openUrl>?leaf=<leafId> in the host's reader.
         //  Best-effort: no config, or any failure (4xx/5xx, network, timeout,
         //  bad JSON) → keep showing the raw value, silently.
-        dh._ectdLeafIdRe = /^l-[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+        //
+        //  The shape of an ID is not ours to judge: the only authority is the
+        //  host, which looks the value up in its database. The editor only
+        //  recognizes the shape of a *path* (a published or picker display
+        //  path), never the shape of an ID.
         dh._ectdRelPathRe = /^(?:\.\.?\/|\/?@\d+\/)/;
+        dh._ectdLegacyPathRe = /^(?:\.\.?\\|\/?@\d+\\)/;
 
-        dh._ectdIsLeafId = function(value) {
-            return typeof value === 'string' && this._ectdLeafIdRe.test(value);
+        // True when the value is a path (published or display path). Anything
+        // else may be an internal ID - the host decides what it is.
+        dh._ectdIsDisplayPath = function(value) {
+            return typeof value === 'string' &&
+                (this._ectdRelPathRe.test(value) || this._ectdLegacyPathRe.test(value));
         };
 
         // The native reader drops /GoToR and /Launch actions (see
@@ -1476,23 +1484,23 @@ define([], function () {
         };
 
         // A hoverable/clickable eCTD link target: {kind, key, value}.
-        // kind "leaf"   = /F already normalized to a leaf ID;
-        // kind "target" = relative display path that resolveUrl must translate.
+        // Everything that is not an absolute link is passed to the host as a
+        // target: a leaf ID and a display path are told apart by the host, not
+        // by the shape of the value.
         dh._ectdGetLinkTarget = function(hyperProps) {
             var value = hyperProps.get_Value();
-            if (this._ectdIsLeafId(value))
-                return {kind: 'leaf', key: value, value: value};
+            if (typeof value !== 'string' || !value.trim())
+                value = hyperProps.get_ToolTip();
+            if (typeof value !== 'string')
+                return null;
 
-            if (typeof value === 'string') {
-                var target = value.trim();
-                if (this._ectdRelPathRe.test(target))
-                    return {kind: 'target', key: 't:' + target, value: target};
-            }
-
-            var tooltip = hyperProps.get_ToolTip();
-            if (this._ectdIsLeafId(tooltip))
-                return {kind: 'leaf', key: tooltip, value: tooltip};
-            return null;
+            var target = value.trim();
+            if (!target)
+                return null;
+            // Absolute links are not eCTD targets.
+            if (/^(https?|ftp|mailto):/i.test(target))
+                return null;
+            return {kind: 'target', key: 't:' + target, value: target};
         };
 
         // Absolute http(s) URL from customization.ectd.resolveUrl, or null.
@@ -1530,7 +1538,9 @@ define([], function () {
 
         // Resolve one target through the host. Returns a Promise shared by all
         // callers while the request is in flight; failures are negatively cached
-        // for 30s and re-thrown. `target` = {kind:'leaf'|'target', key, value}.
+        // for 30s and re-thrown. `target` = {kind:'target', key, value}; the
+        // host takes the value as it is and answers with the leaf ID of the
+        // target it found.
         dh._ectdResolveTarget = function(target) {
             var state = this._ectdGetLinkState();
             var key = target.key;
@@ -1543,9 +1553,7 @@ define([], function () {
             var url = this._ectdGetResolveUrl();
             if (!url) return Promise.reject(new Error('no resolveUrl'));
 
-            var param = target.kind === 'leaf'
-                ? 'leafId=' + encodeURIComponent(target.value)
-                : 'target=' + encodeURIComponent(target.value);
+            var param = 'target=' + encodeURIComponent(target.value);
             // resolveUrl already carries a query string (token), append robustly.
             var requestUrl = url + (url.indexOf('?') === -1 ? '?' : '&') + param;
 
@@ -1601,10 +1609,12 @@ define([], function () {
                 // A display-path link already shows its first line. Only
                 // write the host href back when that line is the same path
                 // in another slash style — any other representation (or a
-                // custom tooltip) must not make the tip jump. The response
-                // still warms the click cache.
-                if (target.kind !== 'target' ||
-                    me._ectdIsSameDisplayPath(shownText, entry.href))
+                // custom tooltip) must not make the tip jump. An internal
+                // target (an ID) is always replaced by the host href.
+                // The response still warms the click cache.
+                var keepShown = shownText && me._ectdIsDisplayPath(shownText) &&
+                    !me._ectdIsSameDisplayPath(shownText, entry.href);
+                if (!keepShown)
                     me._ectdApplyResolvedLink(target.key, entry.href);
             }).catch(function() {
                 // Replace the placeholder/path with the failure state; the
@@ -1721,23 +1731,24 @@ define([], function () {
                         if (ectdTarget) {
                             var ectdResolved = me._ectdGetResolvedLink(ectdTarget.key);
                             var backoff = me._ectdIsResolveBackoff(ectdTarget.key);
-                            if (ectdTarget.kind === 'target') {
-                                // Already a relative display path: keep it
-                                // unless the host returned the same path in
-                                // another slash style; only a failure replaces
-                                // it. The request warms the click cache.
+                            if (me._ectdIsDisplayPath(rawTip)) {
+                                // A display path: keep it unless the host
+                                // returned the same path in another slash
+                                // style; only a failure replaces it. The
+                                // request warms the click cache.
                                 var samePath = ectdResolved &&
                                     me._ectdIsSameDisplayPath(rawTip, ectdResolved.href);
                                 ToolTip = samePath ? ectdResolved.href
                                         : (backoff ? me.documentHolder.txtEctdResolveFailed : rawTip);
                                 if (!ectdResolved && !backoff)
                                     me._ectdRequestResolvedLink(ectdTarget, rawTip);
-                            } else if (ectdResolved) {
-                                ToolTip = ectdResolved.href;
                             } else {
-                                ToolTip = backoff ? me.documentHolder.txtEctdResolveFailed
-                                                  : me.documentHolder.txtEctdResolvingLink;
-                                if (!backoff)
+                                // An internal target: the host decides what it
+                                // is and how it is shown.
+                                ToolTip = ectdResolved ? ectdResolved.href
+                                        : (backoff ? me.documentHolder.txtEctdResolveFailed
+                                                   : me.documentHolder.txtEctdResolvingLink);
+                                if (!ectdResolved && !backoff)
                                     me._ectdRequestResolvedLink(ectdTarget);
                             }
                         } else {

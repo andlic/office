@@ -2009,35 +2009,55 @@ define([
                 // eCTD sessions: open file links (/GoToR, /Launch) in the host's
                 // own PDF reader instead of window.open(raw /F):
                 //   <customization.ectd.openUrl>?leaf=<leafId>
-                // The raw value may already be a leaf ID (saved documents), or a
-                // picker display path such as ./@0001/... (created this session,
-                // not saved yet); the latter goes through resolveUrl first.
+                // The raw value may be a leaf ID the host saved, or a picker
+                // display path such as ./@0001/... (created this session, not
+                // saved yet). Which one it is, the host decides: every value
+                // that is not an absolute link is sent to resolveUrl, which
+                // answers with the leaf ID to open - or 400 when it knows
+                // nothing, and the link is an ordinary one after all.
                 var main = window.PDFE && window.PDFE.getController && window.PDFE.getController('Main');
                 var ectd = main && main.editorConfig && main.editorConfig.customization
                            && main.editorConfig.customization.ectd;
                 var openUrl = ectd && typeof ectd.openUrl === 'string' && ectd.openUrl.trim()
                               ? ectd.openUrl.trim() : null;
 
+                // The warning for an ordinary link. Extracted so that the
+                // resolve failure below can fall back to it.
+                var showSecurityPrompt = _.bind(function() {
+                    var id = 'pdf-link',
+                        config = {
+                            closable: true,
+                            title: this.notcriticalErrorTitle,
+                            iconCls: 'warn',
+                            buttons: ['ok', 'cancel'],
+                            msg: Common.Utils.String.format(this.txtSecurityWarningLinkOk, sURI || ''),
+                            maxwidth: 600,
+                            callback: _.bind(function(btn){
+                                if (btn == 'ok') {
+                                    onAllow();
+                                }
+                                else
+                                    onCancel();
+                            }, this)
+                        };
+
+                    // if (!Common.Utils.ModalWindow.isVisible() || $('.asc-window.modal.alert[data-value=' + id + ']').length<1)
+                        Common.UI.alert(config).$window.attr('data-value', id);
+                }, this);
+
                 if (openUrl) {
                     var raw = String(sURI || '').split('#', 1)[0].trim();
                     var dh = (window.PDFE && window.PDFE.getController)
                              ? window.PDFE.getController('DocumentHolder') : null;
 
-                    // 1) Already normalized: /F is a stable leaf ID (the saved
-                    //    form). Open synchronously, no network request.
-                    if (dh && dh._ectdIsLeafId && dh._ectdIsLeafId(raw)) {
-                        window.open(openUrl + (openUrl.indexOf('?') === -1 ? '?' : '&')
-                                    + 'leaf=' + encodeURIComponent(raw), '_blank');
-                        // Release the PDF action queue: never call onAllow(), it
-                        // would open the raw /F in a second tab.
-                        onCancel();
-                        return;
-                    }
+                    // An absolute link is not an eCTD target.
+                    var isAbsoluteLink = /^(https?|ftp|mailto):/i.test(raw);
 
-                    // 2) Picker display path created in this session and not
-                    //    normalized yet (./..., ../..., @0001/..., /@0001/...).
-                    var relRe = /^(?:\.\.?\/|\/?@\d+\/)/;
-                    if (relRe.test(raw)) {
+                    if (!isAbsoluteLink && raw) {
+                        // 1) Any other value may be an internal target: a leaf ID
+                        //    the host saved or a picker display path. The host
+                        //    decides which one it is and answers with the leaf
+                        //    ID to open.
                         var key = 't:' + raw;
                         var cached = dh && dh._ectdGetResolvedLink ? dh._ectdGetResolvedLink(key) : null;
                         if (cached && cached.leafId) {
@@ -2069,33 +2089,18 @@ define([
                             })
                             .catch(function(err) {
                                 if (win && !win.closed) win.close();
+                                // The host does not know this value: it is an
+                                // ordinary link after all.
                                 console.warn('[eCTD] resolve failed:', raw, err && err.message);
+                                showSecurityPrompt();
                             });
                         onCancel();
                         return;
                     }
-                    // 3) http(s) / mailto / ... fall through to the security prompt.
+                    // 2) http(s) / mailto / ... fall through to the security prompt.
                 }
 
-                var id = 'pdf-link',
-                    config = {
-                        closable: true,
-                        title: this.notcriticalErrorTitle,
-                        iconCls: 'warn',
-                        buttons: ['ok', 'cancel'],
-                        msg: Common.Utils.String.format(this.txtSecurityWarningLinkOk, sURI || ''),
-                        maxwidth: 600,
-                        callback: _.bind(function(btn){
-                            if (btn == 'ok') {
-                                onAllow();
-                            }
-                            else
-                                onCancel();
-                        }, this)
-                    };
-
-                // if (!Common.Utils.ModalWindow.isVisible() || $('.asc-window.modal.alert[data-value=' + id + ']').length<1)
-                    Common.UI.alert(config).$window.attr('data-value', id);
+                showSecurityPrompt();
             },
 
             onOpenFilePdfForm: function(onAllow, onCancel) {
